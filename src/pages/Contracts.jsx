@@ -20,6 +20,17 @@ const DEFAULT_STATUSES = ['active', 'draft']
 const ALL_SENTINEL = '__all__'
 const FILTERS_COLLAPSE_KEY = 'contracts.filtersCollapsed'
 
+// Module-level (not defined inside Contracts()) so these keep a stable component identity across
+// re-renders — every filter keystroke re-renders Contracts via useSearchParams, and a component
+// redefined inline on every render gets a new function reference each time, which makes React
+// unmount and remount it (and any input inside it), dropping keyboard focus after one character.
+const FilterField = ({ label, children }) => (
+  <label className="block text-xs mb-3">
+    <span className="block text-gray-500 mb-1">{label}</span>
+    {children}
+  </label>
+)
+
 // Filter/sort by type, status, vendor, owner, tag, text, value, and date ranges (R-S1/R-S2 metadata).
 export default function Contracts() {
   const can = useCan()
@@ -126,13 +137,6 @@ export default function Contracts() {
     <th className="text-left px-3 py-2 font-semibold cursor-pointer select-none" onClick={() => setSort(s => ({ key: k, dir: s.key === k ? -s.dir : 1 }))}>
       {children}{sort.key === k ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}
     </th>
-  )
-
-  const FilterField = ({ label, children }) => (
-    <label className="block text-xs mb-3">
-      <span className="block text-gray-500 mb-1">{label}</span>
-      {children}
-    </label>
   )
 
   return (
