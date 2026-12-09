@@ -104,6 +104,7 @@ export default function ContractPage({ edit = false }) {
   const setVisible = key => v => setSectionVisible(s => (s[key] === v ? s : { ...s, [key]: v }))
 
   useEffect(() => {
+    setLoading(true)
     Promise.all([listTypes(), listCounterparties(), getDirectory(), listContracts(), id ? getContract(id) : null, id ? listDocuments(id) : []])
       .then(([types, counterparties, directory, contracts, existing, documents]) => {
         setRef({ types, counterparties, directory, contracts })
@@ -123,8 +124,9 @@ export default function ContractPage({ edit = false }) {
   const title = id ? (form.title || 'Contract') : 'New contract'
   if (loading) return <Page title={title}><Loading /></Page>
   if (!ref) return <Page title="Contract"><ErrorMsg error={error} /></Page>
+  if (id && !contract) return <Page title={title}><Loading /></Page>
 
-  const canEdit = !id || contractRole === 'admin' || (contractRole === 'contributor' && (contract.owner_id === profile?.id || contract.backup_owner_id === profile?.id))
+  const canEdit = !id || contractRole === 'admin' || (contractRole === 'contributor' && (contract?.owner_id === profile?.id || contract?.backup_owner_id === profile?.id))
   const editing = edit && canEdit
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
   const setDetail = (k, v) => setForm(f => ({ ...f, details: { ...f.details, [k]: v } }))
@@ -392,7 +394,7 @@ export default function ContractPage({ edit = false }) {
         </div>
       </Section>
 
-      <Section id="ownership" title="Ownership & visibility" hint="Add later" icon={Lock}>
+      <Section id="ownership" title="Ownership & visibility" icon={Lock}>
         <div className="grid md:grid-cols-2 gap-4">
           {fld('backup_owner_id', 'Backup owner', { options: [['', 'None'], ...people], view: v => nameOf(v), hint: 'Also receives reminders, and escalations.' })}
           {fld('sensitivity', 'Visibility', { noBlank: true, options: [['standard', 'Standard'], ['restricted', 'Restricted']],
@@ -425,7 +427,7 @@ export default function ContractPage({ edit = false }) {
       </Section>
 
       {hasFinancialLater && (
-        <Section id="financial" title="Financial details" hint="Add later" icon={DollarSign}>
+        <Section id="financial" title="Financial details" icon={DollarSign}>
           <div className="grid md:grid-cols-3 gap-4">
             {fld('annual_amount_note', 'Annual amount: notes', { cls: 'md:col-span-3', hint: 'Anything that doesn’t fit a number: fees, “internal”, “free?”, “donated”.' })}
             {fld('currency', 'Currency', { maxLength: 3 })}
@@ -437,7 +439,7 @@ export default function ContractPage({ edit = false }) {
       )}
 
       {showSystem && (
-        <Section id="system" title="System & subscription" hint="Add later" icon={Settings2}>
+        <Section id="system" title="System & subscription" icon={Settings2}>
           <div className="grid md:grid-cols-2 gap-4">
             {fld('system_name', 'System / product', { hint: 'e.g. Zoom, Freshworks CRM: the thing the contract is for.' })}
             {fld('administrators', 'Administrator(s)', { hint: 'Names or email addresses.' })}
@@ -474,7 +476,7 @@ export default function ContractPage({ edit = false }) {
         </Section>
       )}
 
-      <Section id="terms" title="Renewal & termination" hint="Add later" icon={CalendarDays}>
+      <Section id="terms" title="Renewal & termination" icon={CalendarDays}>
         <div className="grid md:grid-cols-3 gap-4">
           {fld('last_renewal_date', 'Last renewal date', { type: 'date', view: v => v && fmtDate(v) })}
           {fld('renewal_type', 'Renewal type', { noBlank: true, options: Object.entries(RENEWAL_LABELS) })}
@@ -490,7 +492,7 @@ export default function ContractPage({ edit = false }) {
       </Section>
 
       {hasTypeDetails && kind === 'mou' && (
-        <Section id="type-details" title="MOU details" hint="Add later" icon={ListChecks}>
+        <Section id="type-details" title="MOU details" icon={ListChecks}>
           <div className="grid md:grid-cols-2 gap-4">
             <DetailField {...{ editing, d, setDetail }} k="purpose" label="Purpose" area cls="md:col-span-2" />
             <DetailField {...{ editing, d, setDetail }} k="next_step" label="Expected next step" hint="e.g. definitive agreement" />
@@ -500,7 +502,7 @@ export default function ContractPage({ edit = false }) {
         </Section>
       )}
       {hasTypeDetails && kind === 'sow' && (
-        <Section id="type-details" title="SOW details" hint="Add later" icon={ListChecks}>
+        <Section id="type-details" title="SOW details" icon={ListChecks}>
           <div className="grid md:grid-cols-2 gap-4">
             <DetailField {...{ editing, d, setDetail }} k="project_name" label="Project name" />
             <DetailField {...{ editing, d, setDetail }} k="deliverables" label="Deliverables summary" area cls="md:col-span-2" />
@@ -509,7 +511,7 @@ export default function ContractPage({ edit = false }) {
         </Section>
       )}
       {hasTypeDetails && kind === 'vendor' && (
-        <Section id="type-details" title="Vendor details" hint="Add later" icon={ListChecks}>
+        <Section id="type-details" title="Vendor details" icon={ListChecks}>
           <div className="grid md:grid-cols-2 gap-4">
             <DetailField {...{ editing, d, setDetail }} k="vendor_contact" label="Vendor contact" />
             <DetailField {...{ editing, d, setDetail }} k="vendor_email" label="Vendor email" type="email" />
@@ -517,7 +519,7 @@ export default function ContractPage({ edit = false }) {
         </Section>
       )}
 
-      <Section id="related" title="Related & provisions" hint="Add later" icon={Link2}>
+      <Section id="related" title="Related & provisions" icon={Link2}>
         <div className="grid md:grid-cols-2 gap-4">
           {fld('amends_id', 'This is an amendment to', { options: [['', 'Not an amendment'], ...contractOpts], view: v => contractOpts.find(([val]) => val === v)?.[1], hint: 'Links to the contract it amends.' })}
           {fld('superseded_by_id', 'Superseded by', { options: [['', 'Not superseded'], ...contractOpts], view: v => contractOpts.find(([val]) => val === v)?.[1] })}
