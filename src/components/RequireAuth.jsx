@@ -19,7 +19,7 @@ export default function RequireAuth({ children, roles }) {
   if (loading) return <div className="min-h-screen flex items-center justify-center text-gray-400">Loading…</div>
   if (!session) return <Navigate to="/" replace />
   if (!contractRole) return <Navigate to="/no-access" replace />
-  if (roles && !roles.includes(contractRole)) return <Navigate to="/dashboard" replace />
+  if (roles && !roles.includes(contractRole)) return <Navigate to="/contracts" replace />
 
   return children
 }
