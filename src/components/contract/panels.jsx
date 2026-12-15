@@ -121,6 +121,13 @@ export function DecisionPanel({ contract, canEdit, directory, profileId, autoOpe
   const [{ data: decisions, error }, reload] = useLoad(() => listDecisions([contract.id]), [contract.id, contract.notice_deadline])
   const [form, setForm] = useState({ decision: 'renew', rationale: '' })
   const [err, setErr] = useState(null)
+
+  // The reminder email's "Record a decision" button links here with ?decide=1; without this the
+  // link just lands back at the top of a long contract page and looks like it did nothing.
+  useEffect(() => {
+    if (autoOpen) document.getElementById('decision')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [autoOpen])
+
   if (contract.status !== 'active' || !contract.notice_deadline) return null
 
   const current = decisions?.find(d => d.notice_deadline === contract.notice_deadline)

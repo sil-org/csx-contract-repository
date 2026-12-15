@@ -18,7 +18,10 @@ import { json, safeEqual } from '../_shared/http.ts'
 // (sender/reply-to chosen server-side there). The same CRON_SECRET authenticates us to it.
 
 const CRON_SECRET = Deno.env.get('CRON_SECRET')
-const APP_ORIGIN = Deno.env.get('CONTRACTS_APP_ORIGIN') ?? 'https://contracts.sil.org'
+// .trim() + quote-stripping guards against CONTRACTS_APP_ORIGIN being set with stray wrapping
+// quotes (e.g. 'https://contracts.sil.org' typed literally into the secret) -- that shipped once
+// and silently broke every link in every reminder email (href became "'https://...'/contracts/...").
+const APP_ORIGIN = (Deno.env.get('CONTRACTS_APP_ORIGIN') ?? 'https://contracts.sil.org').trim().replace(/^['"]+|['"]+$/g, '').replace(/\/+$/, '')
 
 interface Due {
   contract_id: string; milestone_id: string | null; kind: string; notice_deadline: string | null
