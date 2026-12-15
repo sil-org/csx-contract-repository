@@ -8,7 +8,7 @@ export default function Home() {
   if (authError) return <div className="min-h-screen flex items-center justify-center px-4 text-center text-red-600 text-sm">{authError}</div>
   if (loading) return <LoadingScreen />
 
-  if (session && profile) return <Navigate to="/dashboard" replace />
+  if (session && profile) return <Navigate to="/contracts" replace />
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4">

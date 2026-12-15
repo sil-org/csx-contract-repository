@@ -7,7 +7,7 @@ export default function NoAccess() {
   const { session, profile, contractRole, loading } = useAuth()
   if (loading) return <div className="min-h-screen flex items-center justify-center text-gray-400">Loading…</div>
   if (!session) return <Navigate to="/" replace />
-  if (contractRole) return <Navigate to="/dashboard" replace />
+  if (contractRole) return <Navigate to="/contracts" replace />
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">

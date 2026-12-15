@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Plus, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { listContracts, listTypes, listCounterparties, getDirectory } from '../lib/contracts'
-import { fmtDate, fmtMoney, STATUS_LABELS, typeAbbrev } from '../lib/format'
+import { fmtDate, fmtMoney, daysUntil, STATUS_LABELS, typeAbbrev } from '../lib/format'
 import { Page, Card, StatusBadge, ErrorMsg, Loading, ConfidentialNote, btnPrimary, inputCls } from '../components/ui'
 import MultiSelect from '../components/MultiSelect'
 import { useCan } from '../context/AuthContext'
@@ -98,7 +98,7 @@ export default function Contracts() {
       })
     }
     const val = c => ({ title: c.title, counterparty: c.counterparty?.name, type: c.type?.name, status: c.status, owner: ownerName(c.owner_id),
-      notice: c.notice_deadline || '9999', expires: c.expiration_date || '9999' }[sort.key] ?? '')
+      expires: c.expiration_date || '9999' }[sort.key] ?? '')
     return out.sort((a, b) => String(val(a)).localeCompare(String(val(b))) * sort.dir)
     // Multi-select filters (f.status/type/owner/vendor) are new arrays every render, so key
     // off the URL's own string form instead of the arrays themselves.
@@ -215,7 +215,7 @@ export default function Contracts() {
                 <thead className="bg-gray-50 text-gray-600"><tr>
                   <Th k="title">Title</Th><Th k="counterparty">Vendor</Th><Th k="type">Type</Th><Th k="status">Status</Th>
                   <Th k="owner">Owner</Th><Th k="value">Value</Th>
-                  <Th k="notice">Notice deadline</Th><Th k="expires">Expires</Th>
+                  <Th k="expires">Expires</Th>
                 </tr></thead>
                 <tbody className="divide-y divide-gray-100">
                   {rows.map(c => (
@@ -230,11 +230,12 @@ export default function Contracts() {
                       <td className="px-3 py-2"><StatusBadge status={c.status} /></td>
                       <td className="px-3 py-2">{ownerName(c.owner_id)}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{fmtMoney(c.value_amount, c.currency)}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">{c.evergreen ? 'Evergreen' : fmtDate(c.notice_deadline)}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">{c.evergreen ? '—' : fmtDate(c.expiration_date)}</td>
+                      <td className={`px-3 py-2 whitespace-nowrap ${!c.evergreen && c.notice_deadline && daysUntil(c.notice_deadline) <= 60 ? 'text-red-600 font-bold' : ''}`}>
+                        {c.evergreen ? '—' : fmtDate(c.expiration_date)}
+                      </td>
                     </tr>
                   ))}
-                  {!rows.length && <tr><td colSpan={8} className="px-3 py-8 text-center text-gray-400">No contracts match.</td></tr>}
+                  {!rows.length && <tr><td colSpan={7} className="px-3 py-8 text-center text-gray-400">No contracts match.</td></tr>}
                 </tbody>
               </table>
             </div>

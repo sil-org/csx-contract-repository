@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import AppLayout from './AppLayout'
 import { getLinks } from '../navLinks'
 import { STATUS_LABELS } from '../lib/format'
@@ -68,13 +69,57 @@ export function KeyFacts({ facts }) {
 // page's own <h1> has scrolled out of view.
 export function SectionNav({ items, orientation = 'top', title }) {
   const visible = items.filter(i => i.show !== false)
-  if (visible.length < 2) return null
+  const ids = visible.map(i => i.id)
+  const [activeId, setActiveId] = useState(ids[0])
   const jump = i => e => { e.preventDefault(); document.getElementById(i.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+
+  // Scrollspy: highlights whichever section is currently under the sticky nav, so the left
+  // nav tracks scroll position instead of only reflecting the last link clicked. Driven by a
+  // single rAF-throttled scroll handler rather than IntersectionObserver: that let two async
+  // callbacks (the observer and an end-of-page check) race and overwrite each other.
+  useEffect(() => {
+    if (orientation !== 'left' || ids.length < 2) return
+    const sections = ids.map(id => document.getElementById(id)).filter(Boolean)
+    if (!sections.length) return
+    const OFFSET = 112 // px below the viewport top where a section counts as "current"
+
+    let ticking = false
+    const update = () => {
+      ticking = false
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
+        setActiveId(sections[sections.length - 1].id)
+        return
+      }
+      let current = sections[0].id
+      for (const s of sections) {
+        if (s.getBoundingClientRect().top - OFFSET <= 0) current = s.id
+        else break
+      }
+      setActiveId(current)
+    }
+    const onScroll = () => {
+      if (ticking) return
+      ticking = true
+      requestAnimationFrame(update)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    update()
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [orientation, ids.join(',')])
+
+  if (visible.length < 2) return null
 
   const topNav = (
     <nav aria-label="Jump to section" className={`flex flex-wrap gap-x-4 gap-y-1.5 mb-5 pb-3 border-b border-gray-200 text-sm ${orientation === 'left' ? 'md:hidden' : ''}`}>
       {visible.map(i => (
-        <a key={i.id} href={`#${i.id}`} className="text-gray-500 hover:text-brand hover:underline" onClick={jump(i)}>{i.label}</a>
+        <a
+          key={i.id}
+          href={`#${i.id}`}
+          className={`hover:underline ${i.id === activeId ? 'text-brand font-semibold' : 'text-gray-500 hover:text-brand'}`}
+          onClick={jump(i)}
+        >
+          {i.label}
+        </a>
       ))}
     </nav>
   )
@@ -88,7 +133,13 @@ export function SectionNav({ items, orientation = 'top', title }) {
         <ul className="space-y-1.5 border-l border-gray-200">
           {visible.map(i => (
             <li key={i.id}>
-              <a href={`#${i.id}`} className="block pl-3 -ml-px border-l-2 border-transparent text-gray-500 hover:text-brand hover:border-brand transition-colors py-0.5" onClick={jump(i)}>
+              <a
+                href={`#${i.id}`}
+                aria-current={i.id === activeId ? 'true' : undefined}
+                className={`block pl-3 -ml-px border-l-2 transition-colors py-0.5
+                  ${i.id === activeId ? 'border-brand text-brand font-semibold' : 'border-transparent text-gray-500 hover:text-brand hover:border-brand'}`}
+                onClick={jump(i)}
+              >
                 {i.label}
               </a>
             </li>
