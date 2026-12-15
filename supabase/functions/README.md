@@ -24,7 +24,6 @@ would collide with (or get silently overwritten by) another app's secret of the 
 | `CONTRACTS_AWS_ACCESS_KEY_ID`, `CONTRACTS_AWS_SECRET_ACCESS_KEY`, `CONTRACTS_AWS_REGION` | contract-documents | IAM user from `infra/iam-policy.json` — no delete permissions |
 | `CONTRACTS_BUCKET` | contract-documents | S3 bucket name |
 | `CONTRACTS_ALLOWED_ORIGINS` | contract-documents | e.g. `https://contracts.sil.org,http://localhost:5173` |
-| `CONTRACTS_APP_ORIGIN` | contract-reminders | e.g. `https://contracts.sil.org` (links in emails) |
 | `CRON_SECRET` | contract-reminders | **Already set** for license-manager; same value, same Vault entry |
 
 ## Dependencies on license-manager

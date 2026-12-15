@@ -18,7 +18,8 @@ import { json, safeEqual } from '../_shared/http.ts'
 // (sender/reply-to chosen server-side there). The same CRON_SECRET authenticates us to it.
 
 const CRON_SECRET = Deno.env.get('CRON_SECRET')
-const APP_ORIGIN = Deno.env.get('CONTRACTS_APP_ORIGIN') ?? 'https://contracts.sil.org'
+// Email links always use the production domain (not the Amplify URL); no secret to keep in sync.
+const APP_ORIGIN = 'https://contracts.sil.org'
 
 interface Due {
   contract_id: string; milestone_id: string | null; kind: string; notice_deadline: string | null

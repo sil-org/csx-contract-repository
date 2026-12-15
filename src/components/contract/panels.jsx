@@ -121,7 +121,12 @@ export function DecisionPanel({ contract, canEdit, directory, profileId, autoOpe
   const [{ data: decisions, error }, reload] = useLoad(() => listDecisions([contract.id]), [contract.id, contract.notice_deadline])
   const [form, setForm] = useState({ decision: 'renew', rationale: '' })
   const [err, setErr] = useState(null)
-  if (contract.status !== 'active' || !contract.notice_deadline) return null
+  const shown = contract.status === 'active' && !!contract.notice_deadline
+  // Arriving from a reminder email (?decide=1): bring the decision form into view.
+  useEffect(() => {
+    if (autoOpen && shown && decisions) document.getElementById('decision')?.scrollIntoView({ block: 'center' })
+  }, [autoOpen, shown, decisions])
+  if (!shown) return null
 
   const current = decisions?.find(d => d.notice_deadline === contract.notice_deadline)
   const days = daysUntil(contract.notice_deadline)
