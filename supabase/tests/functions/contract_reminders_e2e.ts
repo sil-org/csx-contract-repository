@@ -6,7 +6,12 @@ let handler: (r: Request) => Promise<Response> = () => { throw new Error('no han
 Deno.env.set('SUPABASE_URL', 'http://mock.supabase')
 Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'service-key')
 Deno.env.set('CRON_SECRET', 'cron-secret')
-Deno.env.set('CONTRACTS_APP_ORIGIN', 'https://contracts.test')
+// Wrapping quotes here deliberately mimic the real misconfiguration found in production (2026-12-15):
+// CONTRACTS_APP_ORIGIN was set to the literal string 'https://contracts.sil.org', quote marks and
+// all, which silently broke every link in every reminder email (href became "'https://...'/contracts/
+// ...", which browsers can't parse). APP_ORIGIN in index.ts now strips wrapping quotes to guard
+// against this recurring; this test's expected links below have no quotes, so a regression here fails.
+Deno.env.set('CONTRACTS_APP_ORIGIN', "'https://contracts.test'")
 
 const due = [
   { contract_id: 'c1', milestone_id: null, kind: 'notice_60', notice_deadline: '2026-07-03', due_on: '2026-07-03', days_left: 60, title: 'Acme <MSA> & Co', counterparty: 'Acme', owner_name: 'Olive', to_emails: ['o@sil.org', 'b@sil.org'] },
@@ -50,6 +55,7 @@ const notice = sent.find(s => s.template === 'contract_reminder_notice_60')!
 check('subject names the contract and days', notice.subject, 'Contract notice deadline in 60 days: Acme <MSA> & Co')
 check('HTML-escapes titles', notice.html.includes('Acme &lt;MSA&gt; &amp; Co') && !notice.html.includes('<MSA>'), true)
 check('email states the next action and links to the record with decide=1', [notice.html.includes('Next action'), notice.html.includes('https://contracts.test/contracts/c1?decide=1')], [true, true])
+check('a quoted CONTRACTS_APP_ORIGIN does not leak quotes into the href', notice.html.includes("'https://") || notice.html.includes("https://contracts.test'"), false)
 check('escalation email names the owner and says ESCALATION', [sent.find(s => s.template === 'contract_reminder_escalation')!.subject.startsWith('ESCALATION'), sent.find(s => s.template === 'contract_reminder_escalation')!.html.includes('Olive')], [true, true])
 check('passed-deadline email asks "renewed automatically?"', sent.find(s => s.template === 'contract_reminder_passed_deadline')!.html.includes('renewed already'), true)
 Deno.exit(failed ? 1 : 0)
