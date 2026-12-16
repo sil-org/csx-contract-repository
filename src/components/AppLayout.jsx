@@ -38,10 +38,18 @@ export default function AppLayout({ appName, links, children }) {
 
   // Links with a query string (e.g. category filters) match the full
   // path+search; plain links match pathname (or a route nested under it).
-  function isActive(to) {
+  function rawMatch(to) {
     if (!to) return false
     if (to.includes('?')) return fullPath === to
     return pathname === to || pathname.startsWith(to + '/')
+  }
+  // A link like "/contracts" also prefix-matches "/contracts/new", so without this, "New
+  // contract" and "Contracts" would both highlight at once. Only the most specific (longest)
+  // matching `to` among every link and sub-link actually gets marked active.
+  const allTos = visibleLinks.flatMap(l => [l.to, ...(l.children || []).map(c => c.to)]).filter(Boolean)
+  const bestTo = allTos.filter(rawMatch).sort((a, b) => b.length - a.length)[0]
+  function isActive(to) {
+    return !!to && to === bestTo
   }
   // Auto-expanded when the route is inside this section; a heading-only
   // parent (no `to`) has no route to auto-expand it, so it also tracks

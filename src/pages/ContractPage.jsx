@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useLocation, Link } from 'react-router-dom'
-import { Pencil, ExternalLink, FileText, DollarSign, CalendarDays, Settings2, ListChecks, Link2, Lock } from 'lucide-react'
+import { Pencil, ExternalLink, FileText, DollarSign, CalendarDays, Settings2, ListChecks, Link2, Lock, ListTodo, Users, GitBranch, History as HistoryIcon } from 'lucide-react'
 import {
   getContract, listTypes, listDepartments, listCounterparties, getDirectory, listContracts, findOrCreateCounterparty,
   saveContract, addSignatory,
 } from '../lib/contracts'
 import { listDocuments, uploadDocument, openDocument, MAX_BYTES } from '../lib/documents'
 import { fmtDate, fmtDateTime, fmtMoney, fmtBytes, daysUntil, STATUS_LABELS, RENEWAL_LABELS, SIGN_ON_LABELS, PROVISIONS, DOC_ROLE_LABELS } from '../lib/format'
-import { Page, SectionNav, StatusBadge, ErrorMsg, Loading, ConfidentialNote, KeyFacts, Field, btnPrimary, btnSecondary, inputCls } from '../components/ui'
+import { Page, Card, SectionNav, StatusBadge, ErrorMsg, Loading, ConfidentialNote, KeyFacts, Field, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import {
   DocumentsPanel, DecisionPanel, MilestonesPanel, LinksPanel, AccessPanel, AdministratorsField, RelationshipsPanel, SignatoriesPanel, HistoryPanel,
 } from '../components/contract/panels'
@@ -21,7 +21,7 @@ const EMPTY = {
   title: '', type_id: '', counterparty: '', owner_id: '', backup_owner_id: '',
   status: 'draft', effective_date: '', signed_date: '', expiration_date: '', evergreen: false,
   sensitivity: 'standard', tags: '', notes: '',
-  renewal_type: 'none', renewal_term: '', notice_period_days: 30, termination_for_convenience: '', termination_notice_days: '',
+  renewal_type: 'none', renewal_term: '', notice_period_days: '', termination_for_convenience: '', termination_notice_days: '',
   value_amount: '', currency: 'USD', payment_terms: '', billing_frequency: '', budget_code: '',
   amends_id: '', superseded_by_id: '', reminders_enabled: true, details: {}, provisions: {},
   system_name: '', counterparty_signer_name: '', counterparty_signed_date: '', annual_amount: '', annual_amount_note: '', mission_justification: '',
@@ -85,13 +85,24 @@ function Section({ id, title, hint, children, essentials, icon: Icon }) {
   )
 }
 
+// Stand-in for a self-saving panel (Documents, Milestones, etc.) before a contract exists to
+// attach it to — same Card shell the real panel uses, so the section doesn't just vanish from
+// the page (and its nav entry) until after the first save.
+function LaterSection({ id, title, icon, text }) {
+  return (
+    <Card title={title} id={id} icon={icon}>
+      <p className="text-sm text-gray-300 py-1.5">{text}</p>
+    </Card>
+  )
+}
+
 export default function ContractPage({ edit = false }) {
   const { id } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
   const { profile, contractRole } = useAuth()
   const can = useCan()
-  const [form, setForm] = useState({ ...EMPTY, owner_id: profile?.id || '' })
+  const [form, setForm] = useState({ ...EMPTY })
   const [contract, setContract] = useState(null)
   const [docs, setDocs] = useState([])
   const [ref, setRef] = useState(null)
@@ -112,10 +123,9 @@ export default function ContractPage({ edit = false }) {
         if (id) {
           if (!existing) throw new Error('Contract not found, or you do not have access to it.')
           setContract(existing); setForm(toForm(existing))
-        } else {
-          const first = types.find(t => t.form_kind === 'vendor') || types[0]
-          setForm(f => ({ ...f, type_id: first?.id || '' }))
         }
+        // New contract: left as EMPTY — no smart-guessed defaults (contract type, owner, etc.),
+        // so the Essentials card starts genuinely blank rather than pre-filled.
       })
       .catch(setError)
       .finally(() => setLoading(false))
@@ -171,7 +181,7 @@ export default function ContractPage({ edit = false }) {
     if (options) {
       control = (
         <select className={inputCls} required={req} disabled={disabled} value={v} onChange={e => set(k, e.target.value)}>
-          {!noBlank && !options.some(([val]) => val === '') && <option value="">Select…</option>}
+          {(!noBlank || v === '') && !options.some(([val]) => val === '') && <option value="">Select…</option>}
           {options.map(([val, text]) => <option key={val} value={val}>{text}</option>)}
         </select>
       )
@@ -302,12 +312,12 @@ export default function ContractPage({ edit = false }) {
     { id: 'terms', label: 'Renewal & termination' },
     { id: 'type-details', label: typeLabel || 'Type details', show: hasTypeDetails },
     { id: 'related', label: 'Related & provisions' },
-    { id: 'documents', label: 'Documents', show: !!id },
-    { id: 'milestones', label: 'Milestones', show: !!id && (sectionVisible.milestones ?? true) },
-    { id: 'links', label: 'Working-copy links', show: !!id && (sectionVisible.links ?? true) },
-    { id: 'signatories', label: 'Signatory history', show: !!id && (sectionVisible.signatories ?? true) },
-    { id: 'relationships', label: 'Related contracts', show: !!id && (sectionVisible.relationships ?? true) },
-    { id: 'history', label: 'History', show: !!id && can.seeAudit },
+    { id: 'documents', label: 'Documents' },
+    { id: 'milestones', label: 'Milestones', show: sectionVisible.milestones ?? true },
+    { id: 'links', label: 'Working-copy links', show: sectionVisible.links ?? true },
+    { id: 'signatories', label: 'Signatory history', show: sectionVisible.signatories ?? true },
+    { id: 'relationships', label: 'Related contracts', show: sectionVisible.relationships ?? true },
+    { id: 'history', label: 'History', show: can.seeAudit },
   ]
 
   const originalBlock = (
@@ -407,6 +417,12 @@ export default function ContractPage({ edit = false }) {
           </div>
           <div className="md:col-span-2 min-w-0">{originalBlock}</div>
         </div>
+
+        {editing && (
+          <div className="flex justify-end mt-5 pt-4 border-t border-gray-100">
+            <button className={btnPrimary} disabled={saving}>{saveLabel}</button>
+          </div>
+        )}
       </Section>
 
       <Section id="ownership" title="Ownership & visibility" icon={Lock}>
@@ -595,7 +611,7 @@ export default function ContractPage({ edit = false }) {
         <div className="flex-1 min-w-0">
           {hasDecision && <DecisionPanel contract={contract} canEdit={canEdit} directory={ref.directory} profileId={profile?.id} autoOpen={new URLSearchParams(location.search).has('decide')} />}
           {form_}
-          {id && (
+          {id ? (
             <>
               <DocumentsPanel contract={contract} canEdit={canEdit} directory={ref.directory} onChange={() => setVersion(v => v + 1)} />
               <MilestonesPanel contract={contract} canEdit={canEdit} onVisible={setVisible('milestones')} />
@@ -603,6 +619,15 @@ export default function ContractPage({ edit = false }) {
               <SignatoriesPanel contract={contract} canEdit={canEdit} profileId={profile?.id} onVisible={setVisible('signatories')} />
               <RelationshipsPanel contract={contract} allContracts={ref.contracts} onVisible={setVisible('relationships')} />
               {can.seeAudit && <HistoryPanel contract={contract} directory={ref.directory} />}
+            </>
+          ) : (
+            <>
+              <LaterSection id="documents" title="Documents" icon={FileText} text="Save the contract first, then upload the signed original and other documents here." />
+              <LaterSection id="milestones" title="Milestones and dated obligations" icon={ListTodo} text="Save the contract first, then add milestones and dated obligations here." />
+              <LaterSection id="links" title="Working-copy links" icon={Link2} text="Save the contract first, then add convenience links (e.g. Google Drive) here." />
+              <LaterSection id="signatories" title="Signatory history" icon={Users} text="Save the contract first, then record signatory history here." />
+              <LaterSection id="relationships" title="Related contracts" icon={GitBranch} text="Save the contract first, then link amendments or supersessions here." />
+              {can.seeAudit && <LaterSection id="history" title="History" icon={HistoryIcon} text="Save the contract first; a dated audit trail of changes will appear here." />}
             </>
           )}
         </div>
