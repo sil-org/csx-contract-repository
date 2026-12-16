@@ -35,6 +35,33 @@ export function daysUntil(d) {
   return Math.round((new Date(d + 'T00:00:00Z').getTime() - today) / 86400000)
 }
 
+// Compact "Nd" / "Today" / "Nd ago" form of daysUntil, for narrow table columns where a full date
+// takes too much room.
+export function fmtDaysUntil(d) {
+  const days = daysUntil(d)
+  if (days == null) return '—'
+  if (days === 0) return 'Today'
+  return days < 0 ? `${-days}d ago` : `${days}d`
+}
+
+// Compact "$45k" / "$1.2M" form of fmtMoney, for narrow table columns — full precision stays
+// available via fmtMoney (contract detail page, filtered-value summaries).
+export function fmtMoneyCompact(amount, currency) {
+  if (amount == null || amount === '') return '—'
+  const abs = Math.abs(amount)
+  if (abs < 1000) return fmtMoney(amount, currency)
+  try {
+    const cur = currency || 'USD'
+    const symbol = new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, minimumFractionDigits: 0, maximumFractionDigits: 0 })
+      .formatToParts(0).find(p => p.type === 'currency')?.value || ''
+    const [div, suffix] = abs >= 1_000_000 ? [1_000_000, 'M'] : [1_000, 'k']
+    const rounded = Math.round((amount / div) * 10) / 10
+    return `${symbol}${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}${suffix}`
+  } catch {
+    return fmtMoney(amount, currency)
+  }
+}
+
 // Shortens a contract type name to its acronym where the name plainly carries
 // one — a trailing "(MOU)"/"(SOW)" or a short all-caps segment after a slash
 // (e.g. a future "Non-disclosure agreement / NDA"). Otherwise returns the name
