@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Plus, ChevronsLeft, ChevronsRight, Info } from 'lucide-react'
 import { listContracts, listTypes, listCounterparties, getDirectory } from '../lib/contracts'
-import { fmtDate, fmtMoney, daysUntil, STATUS_LABELS, typeAbbrev, DOC_ROLE_LABELS } from '../lib/format'
+import { fmtDate, fmtMoney, fmtMoneyCompact, fmtDaysUntil, daysUntil, STATUS_LABELS, typeAbbrev, DOC_ROLE_LABELS } from '../lib/format'
 import { Page, Card, StatusBadge, ErrorMsg, Loading, ConfidentialNote, btnPrimary, inputCls } from '../components/ui'
 import MultiSelect from '../components/MultiSelect'
 import { useCan } from '../context/AuthContext'
@@ -240,9 +240,9 @@ export default function Contracts() {
                       <td className="px-3 py-2" title={c.type?.name}>{typeAbbrev(c.type?.name)}</td>
                       <td className="px-3 py-2"><StatusBadge status={c.status} /></td>
                       <td className="px-3 py-2">{ownerName(c.owner_id)}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">{fmtMoney(c.value_amount, c.currency)}</td>
-                      <td className={`px-3 py-2 whitespace-nowrap ${!c.evergreen && c.notice_deadline && daysUntil(c.notice_deadline) <= 60 ? 'text-red-600 font-bold' : ''}`}>
-                        {c.evergreen ? '—' : fmtDate(c.expiration_date)}
+                      <td className="px-3 py-2 whitespace-nowrap" title={fmtMoney(c.value_amount, c.currency)}>{fmtMoneyCompact(c.value_amount, c.currency)}</td>
+                      <td className={`px-3 py-2 whitespace-nowrap ${!c.evergreen && c.notice_deadline && daysUntil(c.notice_deadline) <= 60 ? 'text-red-600 font-bold' : ''}`} title={c.evergreen ? '' : fmtDate(c.expiration_date)}>
+                        {c.evergreen ? '—' : fmtDaysUntil(c.expiration_date)}
                       </td>
                     </tr>
                   ))}
