@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Plus, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { Plus, ChevronsLeft, ChevronsRight, Info } from 'lucide-react'
 import { listContracts, listTypes, listCounterparties, getDirectory } from '../lib/contracts'
 import { fmtDate, fmtMoney, daysUntil, STATUS_LABELS, typeAbbrev, DOC_ROLE_LABELS } from '../lib/format'
 import { Page, Card, StatusBadge, ErrorMsg, Loading, ConfidentialNote, btnPrimary, inputCls } from '../components/ui'
@@ -11,8 +11,22 @@ const NUMERIC_SORT_KEYS = new Set(['value'])
 // Scalar (single-value) vs. multi-select filter params — kept separate because multi-select
 // values are read/written as repeated query params (?status=active&status=draft), not one string.
 const SCALAR_FILTER_KEYS = ['q', 'valueMin', 'valueMax', 'signedFrom', 'signedTo', 'renewFrom', 'renewTo']
-const MULTI_FILTER_KEYS = ['status', 'type', 'owner', 'vendor']
+const MULTI_FILTER_KEYS = ['status', 'type', 'owner', 'vendor', 'flag']
 const FILTER_KEYS = [...SCALAR_FILTER_KEYS, ...MULTI_FILTER_KEYS]
+// The small info icons shown next to a contract's title (R-S1 metadata flags) — same three
+// conditions, now also filterable. `test` decides whether the icon/filter match applies;
+// `tooltip` is the icon's hover text, same wording the old inline badges used.
+const ROW_FLAGS = [
+  { id: 'restricted', label: 'Restricted', color: 'text-red-600',
+    test: c => c.sensitivity === 'restricted',
+    tooltip: () => 'Restricted: only the owner, backup owner, named people, admins and auditors can see this contract.' },
+  { id: 'no_original', label: 'No original', color: 'text-amber-700',
+    test: c => !!c.no_original_exception,
+    tooltip: c => `Admin exception: no executed original is on file. Reason: ${c.no_original_reason}` },
+  { id: 'custom_msa', label: 'Custom MSA', color: 'text-blue-700',
+    test: c => !!c.custom_msa,
+    tooltip: () => `This contract has a custom Master Services Agreement (MSA): a signed copy must be attached (document type "${DOC_ROLE_LABELS.msa}") before it can go Active.` },
+]
 // New contracts are overwhelmingly what people want to see day-to-day; everything else (expired,
 // terminated, etc.) is opt-in. Only applies until the status filter is touched (see `f.status` below).
 const DEFAULT_STATUSES = ['active', 'draft']
@@ -53,7 +67,7 @@ export default function Contracts() {
 
   const f = {
     ...Object.fromEntries(SCALAR_FILTER_KEYS.map(k => [k, params.get(k) || ''])),
-    ...Object.fromEntries(['type', 'owner', 'vendor'].map(k => [k, params.getAll(k)])),
+    ...Object.fromEntries(['type', 'owner', 'vendor', 'flag'].map(k => [k, params.getAll(k)])),
     status: (() => {
       const raw = params.getAll('status')
       if (!raw.length) return DEFAULT_STATUSES
@@ -70,7 +84,7 @@ export default function Contracts() {
     setParams(p, { replace: true })
   }
   const clearFilters = () => { const p = new URLSearchParams(params); FILTER_KEYS.forEach(k => p.delete(k)); setParams(p, { replace: true }) }
-  const filtersActive = SCALAR_FILTER_KEYS.some(k => f[k]) || ['type', 'owner', 'vendor'].some(k => f[k].length) || params.has('status')
+  const filtersActive = SCALAR_FILTER_KEYS.some(k => f[k]) || ['type', 'owner', 'vendor', 'flag'].some(k => f[k].length) || params.has('status')
 
   const ownerName = id => state.directory?.find(p => p.id === id)?.display_name || ''
 
@@ -80,6 +94,7 @@ export default function Contracts() {
       (!f.status.length || f.status.includes(c.status)) && (!f.type.length || f.type.includes(c.type_id)) &&
       (!f.owner.length || f.owner.includes(c.owner_id)) &&
       (!f.vendor.length || f.vendor.includes(c.counterparty_id)) &&
+      (!f.flag.length || f.flag.some(id => ROW_FLAGS.find(rf => rf.id === id)?.test(c))) &&
       (!f.valueMin || (c.value_amount != null && c.value_amount >= Number(f.valueMin))) &&
       (!f.valueMax || (c.value_amount != null && c.value_amount <= Number(f.valueMax))) &&
       (!f.signedFrom || (c.signed_date && c.signed_date >= f.signedFrom)) &&
@@ -177,6 +192,10 @@ export default function Contracts() {
                 <MultiSelect value={f.vendor} onChange={arr => setMulti('vendor', arr)} placeholder="All vendors"
                   options={(state.counterparties || []).map(cp => ({ value: cp.id, label: cp.name }))} />
               </FilterField>
+              <FilterField label="Flags">
+                <MultiSelect value={f.flag} onChange={arr => setMulti('flag', arr)} placeholder="Any"
+                  options={ROW_FLAGS.map(rf => ({ value: rf.id, label: rf.label }))} />
+              </FilterField>
               <div className="grid grid-cols-2 gap-2">
                 <FilterField label="Value min"><input type="number" min="0" className={inputCls} value={f.valueMin} onChange={e => set('valueMin', e.target.value)} /></FilterField>
                 <FilterField label="Value max"><input type="number" min="0" className={inputCls} value={f.valueMax} onChange={e => set('valueMax', e.target.value)} /></FilterField>
@@ -214,9 +233,9 @@ export default function Contracts() {
                     <tr key={c.id} className="hover:bg-gray-50">
                       <td className="px-3 py-2"><Link to={`/contracts/${c.id}`} className="font-medium text-brand hover:underline">{c.title}</Link>
                         {c.system_name && c.system_name !== c.title && <div className="text-xs text-gray-400">{c.system_name}</div>}
-                        {c.sensitivity === 'restricted' && <span className="ml-2 text-[11px] font-semibold text-red-700 bg-red-50 rounded px-1.5 py-0.5" title="Restricted: only the owner, backup owner, named people, admins and auditors can see this contract.">Restricted</span>}
-                        {c.no_original_exception && <span className="ml-2 text-[11px] font-semibold text-amber-800 bg-amber-100 rounded px-1.5 py-0.5" title={`Admin exception: no executed original is on file. Reason: ${c.no_original_reason}`}>No original</span>}
-                        {c.custom_msa && <span className="ml-2 text-[11px] font-semibold text-blue-800 bg-blue-50 rounded px-1.5 py-0.5" title={`This contract has a custom Master Services Agreement (MSA): a signed copy must be attached (document type "${DOC_ROLE_LABELS.msa}") before it can go Active.`}>Custom MSA</span>}</td>
+                        {ROW_FLAGS.filter(rf => rf.test(c)).map(rf => (
+                          <Info key={rf.id} size={14} className={`inline-block ml-1.5 align-text-bottom ${rf.color}`} aria-label={rf.label} title={rf.tooltip(c)} />
+                        ))}</td>
                       <td className="px-3 py-2">{c.counterparty?.name}</td>
                       <td className="px-3 py-2" title={c.type?.name}>{typeAbbrev(c.type?.name)}</td>
                       <td className="px-3 py-2"><StatusBadge status={c.status} /></td>
