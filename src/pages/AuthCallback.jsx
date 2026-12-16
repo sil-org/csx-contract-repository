@@ -10,7 +10,13 @@ export default function AuthCallback() {
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' && session) {
-        navigate('/', { replace: true })
+        let dest = '/'
+        try {
+          const saved = sessionStorage.getItem('postLoginPath')
+          sessionStorage.removeItem('postLoginPath')
+          if (saved && saved.startsWith('/') && !saved.startsWith('//')) dest = saved
+        } catch { /* storage unavailable */ }
+        navigate(dest, { replace: true })
       }
     })
     return () => subscription.unsubscribe()
