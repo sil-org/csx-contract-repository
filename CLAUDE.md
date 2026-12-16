@@ -467,6 +467,30 @@ keep the positive-control checks, and for a new rule, break it on purpose once t
   (Reminders, Notification requirements, Contract types, Departments). No migration involved.
   Verified: `npm run build` and `tests/ui/{pages,sheet_fields}.mjs` pass (same pre-existing,
   unrelated `?decide=1` failure). Merged to `main` via PR #22.
+- **Built (2026-12-16, later still):** three small UX fixes to the contract page, from user
+  feedback:
+  - Sidebar no longer highlights both "New contract" and "Contracts" at once — `AppLayout`'s
+    `isActive` matched by path prefix, so `/contracts/new` also prefix-matched the `/contracts`
+    link. Now only the most specific (longest) matching link wins.
+  - A brand-new contract no longer pre-fills Contract type, Internal owner, or Notice period
+    (30 days) in Essentials — it starts genuinely blank, so nothing has to be un-picked before
+    entering real data. A required `noBlank` select with a blank value now also renders a real
+    "Select…" option, so the DOM can't silently default to the first option while form state
+    stays empty (would otherwise have mismatched for Contract type once it was no longer
+    pre-selected).
+  - Documents, Milestones, Working-copy links, Signatory history, and History (self-saving
+    panels keyed to a contract id) now render as "save the contract first" placeholder cards —
+    and their nav entries stay visible — while creating a contract, instead of being entirely
+    absent from the page until after the first save. Added a Save button at the bottom-right of
+    the Essentials card itself, in addition to the one at the bottom of the whole form.
+  Started on a branch cut before `essentials-full-width-layout` (PR #25) landed on `main` and
+  reflowed this same Essentials card (3-column groups, Department and Vendor email moved, an
+  Ownership group added) — rebuilt on a fresh branch off current `main` and reapplied these three
+  fixes against the new layout rather than merging against the stale one.
+  `tests/ui/sheet_fields.mjs`'s new-contract test now explicitly picks a Contract type before
+  filling the party fields, since nothing is pre-selected to make them read "Vendor" any more.
+  Verified: `npm run build` and `tests/ui/{pages,sheet_fields,users}.mjs` all pass (same
+  pre-existing, unrelated `?decide=1` failure). No migration involved. Merged to `main` via PR #26.
 - **Open decision:** whether the sheet's "Other Systems" tab (many rows with no contract) is imported, and as
   what — on hold (2026-10-08), revisit later.
 - **Planned, not built:** import of the existing tracking sheet (it is confidential — don't commit it);
