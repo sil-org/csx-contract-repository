@@ -28,6 +28,7 @@ async function open(path) {
     if (req.method() !== 'GET' && p.includes('/rest/v1/contracts')) { writes.push({ method: req.method(), body: JSON.parse(req.postData()) }); return json({ id: C1 }, 201) }
     if (name === 'contracts') { const id = url.searchParams.get('id'); const rows = id ? [fw] : [fw]; return obj ? json(rows[0]) : json(rows) }
     if (name === 'contract_types') return json([{ id: T1, name: 'Software subscription / system', form_kind: 'vendor', sort_order: 25, active: true }])
+    if (name === 'contract_departments') return json([{ id: 'dep1', name: 'GRO', sort_order: 10, active: true }, { id: 'dep2', name: 'IT', sort_order: 20, active: true }])
     if (name === 'contract_counterparties') return obj ? json({ id: CP }) : json([{ id: CP, name: 'Freshworks' }])
     if (name === 'profiles') return obj ? json({ id: ME, display_name: 'Test Admin', primary_email: 'admin@sil.org', role: 'member' }) : json([{ id: ME, display_name: 'Test Admin', primary_email: 'admin@sil.org', role: 'member' }])
     return obj ? json(null) : json([])
@@ -41,13 +42,16 @@ const check = (n, ok) => { if (!ok) failed++; console.log((ok ? 'PASS' : 'FAIL')
 // ---- detail page shows every sheet field ----
 let t = await open('/contracts/' + C1)
 await t.page.getByText('Initial contract').first().waitFor({ timeout: 8000 })
+// Administrator(s) is now its own linked-profile panel (its own async fetch, separate from the
+// rest of the page); wait for it to resolve before reading the page's text.
+await t.page.getByText('Previously recorded as free text').first().waitFor({ timeout: 8000 })
 const body = await t.page.locator('main').innerText()
 for (const [label, needle] of [
   ['system', 'Freshworks CRM (Customer Relationship Management)'], ['initial contract date', 'Nov 6, 2020'], ['current signatory', 'Sheryl Howe'],
   ['last renewal date', 'Nov 10, 2025'], ['next renewal date (label)', 'Expiration / next renewal date'], ['last day to cancel', 'Sep 11, 2026'],
   ['annual amount + thousands', '$35,000.00 (≈ $35k)'], ['annual amount notes', 'quoted as $35k'], ['mission paragraph', 'our donors are critical to our mission'],
-  ['administrators', 'crm-admin@sil.org'], ['pricing info', 'See most recent pricing'], ['corporate license yes', 'Corporate (organization-wide) license?'], ['vendor contact rule', 'Do not contact the vendor without speaking to the department manager'],
-  ['confidentiality notice', 'not to be shared with vendors or outside SIL'], ['drive link in notes', 'drive.google.com/open?id=17jQN']]) check('detail shows ' + label, body.includes(needle))
+  ['legacy free-text administrators shown as a fallback note', 'Previously recorded as free text: “crm-admin@sil.org”'], ['pricing info', 'See most recent pricing'], ['corporate license yes', 'Corporate (organization-wide) license?'], ['vendor contact rule', 'Do not contact the vendor without speaking to the department manager'],
+  ['confidentiality notice', 'not to be shared with vendors or outside SIL'], ['drive link in notes', 'drive.google.com/open?id=17jQN'], ['department', 'GRO']]) check('detail shows ' + label, body.includes(needle))
 check('the removed "Renewal notice terms (as written)" field is not shown on the detail page', !body.includes('Renewal notice terms'))
 check('detail has the Essentials quick-add card and an Edit button (and no Save)', await t.page.getByRole('heading', { name: 'Essentials' }).isVisible()
   && await t.page.getByRole('link', { name: 'Edit' }).count() === 1 && await t.page.getByRole('button', { name: 'Save changes' }).count() === 0)
@@ -68,7 +72,6 @@ check('the removed "Renewal notice terms (as written)" field has no form control
 await t.page.locator('label', { hasText: 'signer' }).filter({ hasNotText: 'SIL' }).locator('input').fill('Vee Vendor')
 await t.page.locator('label', { hasText: 'Vendor signed on' }).locator('input').fill('2025-11-12')
 await t.page.locator('label', { hasText: 'Annual amount: notes' }).locator('input').fill('  quoted as $35k + 2% fees  ')
-await t.page.locator('label', { hasText: 'Administrator(s)' }).locator('input').fill('')
 await t.page.locator('label', { hasText: 'Google' }).locator('input[type=checkbox]').uncheck()
 await t.page.getByRole('button', { name: 'Save changes' }).first().click()
 await t.page.waitForURL('**/contracts/' + C1, { timeout: 8000 })
@@ -76,7 +79,8 @@ const w = writes.at(-1)?.body || {}
 check('save sends a PATCH to contracts', writes.at(-1)?.method === 'PATCH')
 check('annual_amount sent as a number', w.annual_amount === 35000)
 check('free-text notes are trimmed', w.annual_amount_note === 'quoted as $35k + 2% fees')
-check('emptied field is sent as null, not ""', w.administrators === null)
+check('administrators is no longer part of the save payload (it is a linked-profile list now)', !('administrators' in w))
+check('department picked from the admin-curated list is carried through unmodified', w.department === 'GRO')
 check('yes stays true; unchecked sign-on method is sent as an empty array', w.corporate_license === true && Array.isArray(w.sign_on_methods) && w.sign_on_methods.length === 0)
 check('dates saved', w.initial_contract_date === '2020-11-06' && w.last_renewal_date === '2025-11-10' && w.notice_terms === '60 days' && w.system_name.startsWith('Freshworks'))
 check('vendor contact rule saved', w.vendor_contact_note.startsWith('Do not contact'))
@@ -113,8 +117,8 @@ check('new contract: POST', writes.at(-1)?.method === 'POST')
 check('new contract: required sheet fields are sent', n.annual_amount === 1000 && n.initial_contract_date === '2026-01-01'
   && n.signatory_name === 'Jo Signer' && n.contract_length_years === 1 && n.mission_justification === 'Needed for day-to-day operations.')
 check('new contract: still-untouched optional sheet fields are null/empty', n.corporate_license === null && n.system_name === null
-  && n.administrators === null && Array.isArray(n.sign_on_methods) && n.sign_on_methods.length === 0)
-check('new contract: other party signer + date sent, and no department/department manager', n.counterparty_signer_name === 'Vee Vendor'
-  && n.counterparty_signed_date === '2026-01-03' && n.signed_date === '2026-01-01' && !('department' in n) && !('department_manager' in n))
+  && n.department === null && Array.isArray(n.sign_on_methods) && n.sign_on_methods.length === 0)
+check('new contract: other party signer + date sent, and no department_manager/administrators', n.counterparty_signer_name === 'Vee Vendor'
+  && n.counterparty_signed_date === '2026-01-03' && n.signed_date === '2026-01-01' && !('department_manager' in n) && !('administrators' in n))
 check('new contract: no errors', t.errors.length === 0); if (t.errors.length) console.log(t.errors)
 await t.close(); await browser.close(); process.exit(failed ? 1 : 0)

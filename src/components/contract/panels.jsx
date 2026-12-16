@@ -6,7 +6,7 @@ import { fmtDate, fmtDateTime, fmtBytes, daysUntil, DOC_ROLE_LABELS, DECISION_LA
 import {
   listLinks, addLink, deleteLink, listMilestones, addMilestone, setMilestoneDone, deleteMilestone,
   listDecisions, recordDecision, listAccess, grantAccess, revokeAccess, searchViewers, listAudit, listRelated,
-  listSignatories, addSignatory, deleteSignatory,
+  listSignatories, addSignatory, deleteSignatory, listAdministrators, addAdministrator, removeAdministrator,
 } from '../../lib/contracts'
 import { listDocuments, uploadDocument, openDocument, ALLOWED_TYPES } from '../../lib/documents'
 
@@ -234,20 +234,17 @@ export function LinksPanel({ contract, canEdit, profileId, onVisible }) {
   )
 }
 
-// ── Named viewers for restricted contracts (R-U3) ────────────────────────────
-// Autosuggest searches the whole profiles table (contract_search_viewers, 12_viewer_search.sql),
-// not just contract_directory's already-related people, so someone can be added as a viewer even
-// if they've never touched this contract before. Scoped server-side to @sil.org addresses.
-// `bare` renders without the Card wrapper, for embedding inside another section (Ownership &
-// visibility) instead of as its own page section.
-export function AccessPanel({ contract, canEdit, directory, profileId, bare }) {
-  const [{ data: rows, error }, reload] = useLoad(() => listAccess(contract.id), [contract.id])
+// ── Shared "linked profile" list + autosuggest add box ───────────────────────
+// Search always goes through contract_search_viewers (12_viewer_search.sql): the whole profiles
+// table, not just contract_directory's already-related people, scoped server-side to @sil.org
+// addresses and to people who can edit this contract. Used for both named viewers (restricted
+// contracts) and administrators -- both are "link this contract to a real account", just with a
+// different backing table.
+function ProfilePicker({ contractId, rows, directory, canEdit, placeholder, emptyLabel, onAdd, onRemove }) {
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState([])
   const [known, setKnown] = useState({}) // profile_id -> {display_name, primary_email}, for people just added that `directory` doesn't carry yet
   const [err, setErr] = useState(null)
-  if (contract.sensitivity !== 'restricted') return null
-  const act = fn => async () => { setErr(null); try { await fn(); reload() } catch (x) { setErr(x) } }
   const label = pid => nameOf(directory, pid) !== 'Unknown' ? nameOf(directory, pid) : (known[pid]?.display_name || 'Unknown')
 
   useEffect(() => {
@@ -255,37 +252,34 @@ export function AccessPanel({ contract, canEdit, directory, profileId, bare }) {
     if (q.length < 2) { setSuggestions([]); return }
     let current = true
     const t = setTimeout(() => {
-      searchViewers(contract.id, q).then(res => { if (current) setSuggestions(res) }).catch(x => setErr(x))
+      searchViewers(contractId, q).then(res => { if (current) setSuggestions(res) }).catch(x => setErr(x))
     }, 200)
     return () => { current = false; clearTimeout(t) }
-  }, [query, contract.id])
+  }, [query, contractId])
 
-  const added = new Set((rows || []).map(r => r.profile_id))
+  const added = new Set(rows.map(r => r.profile_id))
   const matches = suggestions.filter(s => !added.has(s.profile_id))
 
   async function add(p) {
     setErr(null)
-    try {
-      await grantAccess(contract.id, p.profile_id, profileId)
-      setKnown(k => ({ ...k, [p.profile_id]: p }))
-      setQuery(''); setSuggestions([]); reload()
-    } catch (x) { setErr(x) }
+    try { await onAdd(p.profile_id); setKnown(k => ({ ...k, [p.profile_id]: p })); setQuery(''); setSuggestions([]) }
+    catch (x) { setErr(x) }
   }
+  async function remove(pid) { setErr(null); try { await onRemove(pid) } catch (x) { setErr(x) } }
 
-  const body = (
+  return (
     <>
-      <ErrorMsg error={error || err} />
-      <p className="text-xs text-gray-500 mb-2">Always: the owner, backup owner, admins and auditors. Plus the people named here.</p>
+      <ErrorMsg error={err} />
       <ul className="mb-2 text-sm">
-        {rows?.map(r => (
+        {rows.map(r => (
           <li key={r.profile_id} className="py-1 flex items-center gap-3">{label(r.profile_id)}
-            {canEdit && <button className="text-gray-400 hover:text-red-600" aria-label="Remove access" onClick={act(() => revokeAccess(contract.id, r.profile_id))}><Trash2 size={14} /></button>}</li>
+            {canEdit && <button className="text-gray-400 hover:text-red-600" aria-label="Remove" onClick={() => remove(r.profile_id)}><Trash2 size={14} /></button>}</li>
         ))}
-        {rows && !rows.length && <li className="text-gray-400">No one else.</li>}
+        {!rows.length && <li className="text-gray-400">{emptyLabel}</li>}
       </ul>
       {canEdit && (
         <div className="relative max-w-sm">
-          <input className={inputCls} placeholder="Add a viewer by name or @sil.org email…" value={query} onChange={e => setQuery(e.target.value)} />
+          <input className={inputCls} placeholder={placeholder} value={query} onChange={e => setQuery(e.target.value)} />
           {query.trim().length >= 2 && (
             <ul className="absolute z-10 left-0 right-0 bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-48 overflow-auto">
               {matches.map(s => (
@@ -303,9 +297,47 @@ export function AccessPanel({ contract, canEdit, directory, profileId, bare }) {
       )}
     </>
   )
+}
+
+// ── Named viewers for restricted contracts (R-U3) ────────────────────────────
+// `bare` renders without the Card wrapper, for embedding inside another section (Ownership &
+// visibility) instead of as its own page section.
+export function AccessPanel({ contract, canEdit, directory, profileId, bare }) {
+  const [{ data: rows, error }, reload] = useLoad(() => listAccess(contract.id), [contract.id])
+  if (contract.sensitivity !== 'restricted') return null
+  const body = (
+    <>
+      <ErrorMsg error={error} />
+      <p className="text-xs text-gray-500 mb-2">Always: the owner, backup owner, admins and auditors. Plus the people named here.</p>
+      <ProfilePicker contractId={contract.id} rows={rows || []} directory={directory} canEdit={canEdit}
+        placeholder="Add a viewer by name or @sil.org email…" emptyLabel="No one else."
+        onAdd={async pid => { await grantAccess(contract.id, pid, profileId); reload() }}
+        onRemove={async pid => { await revokeAccess(contract.id, pid); reload() }} />
+    </>
+  )
   return bare
     ? <div id="access">{body}</div>
     : <Card title="Who can see this restricted contract" id="access" icon={Lock}>{body}</Card>
+}
+
+// ── Administrators: linked accounts, not free text (13_contract_administrators.sql) ──────────────
+// `contract.administrators` is the old free-text column, kept read-only here as a one-time
+// fallback note until someone replaces it with the real linked account(s).
+export function AdministratorsField({ contract, canEdit, directory, profileId }) {
+  const [{ data: rows, error }, reload] = useLoad(() => listAdministrators(contract.id), [contract.id])
+  return (
+    <div className="min-w-0">
+      <span className="block text-xs font-semibold text-gray-600 mb-1">Administrator(s)</span>
+      <ErrorMsg error={error} />
+      <ProfilePicker contractId={contract.id} rows={rows || []} directory={directory} canEdit={canEdit}
+        placeholder="Add an administrator by name or @sil.org email…" emptyLabel="None yet."
+        onAdd={async pid => { await addAdministrator(contract.id, pid, profileId); reload() }}
+        onRemove={async pid => { await removeAdministrator(contract.id, pid); reload() }} />
+      {contract.administrators && rows && !rows.length && (
+        <p className="text-xs text-amber-700 mt-1">Previously recorded as free text: “{contract.administrators}”. Add the linked account(s) above.</p>
+      )}
+    </div>
+  )
 }
 
 // ── Signatory history ─────────────────────────────────────────────────────────

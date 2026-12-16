@@ -28,6 +28,7 @@ let role = 'admin'
 const tables = {
   profiles: [me],
   contracts, contract_types: [{ id: T1, name: 'Vendor contract', form_kind: 'vendor', sort_order: 30, active: true }],
+  contract_departments: [{ id: 'dep1', name: 'Ops', sort_order: 10, active: true }],
   contract_counterparties: [{ id: CP, name: 'Acme Ltd' }],
   contract_decisions: [], contract_documents: [doc, { ...doc, id: 'd0', version: 1, change_note: 'Executed copy' }], contract_milestones: [{ id: 'm1', contract_id: C1, due_on: inDays(10), description: 'Phase 1', completed_at: null }],
   contract_links: [{ id: 'l1', contract_id: C1, url: 'https://drive.google.com/x', label: 'Working copy' }], contract_access: [],

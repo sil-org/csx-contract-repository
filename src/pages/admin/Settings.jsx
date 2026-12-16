@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getSettings, saveSetting, listTypes, saveType } from '../../lib/contracts'
+import { getSettings, saveSetting, listTypes, saveType, listDepartments, saveDepartment } from '../../lib/contracts'
 import { Page, Card, Field, ErrorMsg, Loading, btnPrimary, btnSecondary, inputCls } from '../../components/ui'
 import AdminTabs from '../../components/AdminTabs'
 
@@ -8,18 +8,20 @@ const KINDS = { mou: 'MOU fields', sow: 'SOW fields', vendor: 'Vendor fields', o
 export default function AdminSettings() {
   const [s, setS] = useState(null)
   const [types, setTypes] = useState([])
+  const [departments, setDepartments] = useState([])
   const [form, setForm] = useState({ leads: '', esc: '', mlead: '', fallback: '' })
   const [notif, setNotif] = useState({
     termLeads: '', endLeads: '', mduDays: '', mdeDays: '', tduDays: '', tdeDays: '', mdeEmails: '', tdeEmails: '',
   })
   const [newType, setNewType] = useState({ name: '', form_kind: 'other' })
+  const [newDept, setNewDept] = useState('')
   const [msg, setMsg] = useState(null)
   const [err, setErr] = useState(null)
 
   const load = async () => {
     try {
-      const [settings, t] = await Promise.all([getSettings(), listTypes({ includeInactive: true })])
-      setS(settings); setTypes(t)
+      const [settings, t, dep] = await Promise.all([getSettings(), listTypes({ includeInactive: true }), listDepartments({ includeInactive: true })])
+      setS(settings); setTypes(t); setDepartments(dep)
       setForm({ leads: (settings.reminder_lead_days || []).join(', '), esc: settings.escalation_days ?? 7, mlead: settings.milestone_lead_days ?? 14, fallback: settings.escalation_fallback_email || '' })
       setNotif({
         termLeads: (settings.termination_notice_lead_days || []).join(', '),
@@ -79,6 +81,11 @@ export default function AdminSettings() {
     e.preventDefault(); setErr(null)
     try { await saveType({ name: newType.name.trim(), form_kind: newType.form_kind, sort_order: 50 }); setNewType({ name: '', form_kind: 'other' }); load() } catch (e2) { setErr(e2) }
   }
+  async function toggleDept(d) { try { await saveDepartment({ ...d, active: !d.active }); load() } catch (e) { setErr(e) } }
+  async function addDept(e) {
+    e.preventDefault(); setErr(null)
+    try { await saveDepartment({ name: newDept.trim(), sort_order: 50 }); setNewDept(''); load() } catch (e2) { setErr(e2) }
+  }
 
   return (
     <Page title="Settings" tabs={<AdminTabs />}>
@@ -137,6 +144,22 @@ export default function AdminSettings() {
               <button className={btnSecondary}>Add type</button>
             </form>
             <p className="text-xs text-gray-400 mt-2">Retiring a type hides it from new contracts; existing contracts keep it.</p>
+          </Card>
+          <Card title="Departments">
+            <ul className="divide-y divide-gray-100 mb-3 text-sm">
+              {departments.map(d => (
+                <li key={d.id} className="py-2 flex items-center gap-3">
+                  <span className={d.active ? '' : 'text-gray-400 line-through'}>{d.name}</span>
+                  <button className="ml-auto text-brand text-xs hover:underline" onClick={() => toggleDept(d)}>{d.active ? 'Retire' : 'Restore'}</button>
+                </li>
+              ))}
+              {!departments.length && <li className="py-2 text-gray-400">No departments yet.</li>}
+            </ul>
+            <form onSubmit={addDept} className="flex flex-wrap gap-2 items-end">
+              <Field label="New department" className="flex-1 min-w-[12rem]"><input required className={inputCls} placeholder="e.g. Finance" value={newDept} onChange={e => setNewDept(e.target.value)} /></Field>
+              <button className={btnSecondary}>Add department</button>
+            </form>
+            <p className="text-xs text-gray-400 mt-2">Retiring a department hides it from the contract form; existing contracts keep it.</p>
           </Card>
         </>
       )}
