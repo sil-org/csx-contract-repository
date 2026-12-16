@@ -58,7 +58,7 @@ export const RENEWAL_LABELS = { none: 'None', automatic: 'Automatic', option_to_
 export const SIGN_ON_LABELS = { google: 'Google', saml: 'SAML', local: 'Local account' }
 export const DOC_ROLE_LABELS = {
   original: 'Original (executed)', amendment: 'Amendment', exhibit: 'Exhibit / Schedule',
-  correspondence: 'Correspondence', msa: 'MSA copy', other: 'Other',
+  correspondence: 'Correspondence', msa: 'Master Services Agreement (MSA) copy', other: 'Other',
 }
 export const DECISION_LABELS = { renew: 'Renew', renegotiate: 'Renegotiate', terminate: 'Terminate', no_action: 'No action needed' }
 export const ROLE_LABELS = { viewer: 'Viewer', contributor: 'Contributor', auditor: 'Auditor', admin: 'Admin' }

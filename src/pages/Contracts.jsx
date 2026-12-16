@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Plus, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { listContracts, listTypes, listCounterparties, getDirectory } from '../lib/contracts'
-import { fmtDate, fmtMoney, daysUntil, STATUS_LABELS, typeAbbrev } from '../lib/format'
+import { fmtDate, fmtMoney, daysUntil, STATUS_LABELS, typeAbbrev, DOC_ROLE_LABELS } from '../lib/format'
 import { Page, Card, StatusBadge, ErrorMsg, Loading, ConfidentialNote, btnPrimary, inputCls } from '../components/ui'
 import MultiSelect from '../components/MultiSelect'
 import { useCan } from '../context/AuthContext'
@@ -126,13 +126,6 @@ export default function Contracts() {
     if (!entries.length) return '—'
     return entries.map(([cur, amt]) => fmtMoney(amt, cur)).join(' + ')
   }
-  const fmtAverage = ({ map, n }) => {
-    const currencies = Object.keys(map)
-    if (!n || !currencies.length) return '—'
-    if (currencies.length > 1) return 'Mixed currencies'
-    return fmtMoney(map[currencies[0]] / n, currencies[0])
-  }
-
   const Th = ({ k, children }) => (
     <th className="text-left px-3 py-2 font-semibold cursor-pointer select-none" onClick={() => setSort(s => ({ key: k, dir: s.key === k ? -s.dir : 1 }))}>
       {children}{sort.key === k ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}
@@ -199,13 +192,12 @@ export default function Contracts() {
         <div className="flex-1 min-w-0 w-full">
           <Card title="Summary of contract values (filtered)">
             <ConfidentialNote />
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               <div><div className="text-xs font-medium text-gray-500">Contracts</div><div className="text-lg font-bold text-gray-800">{summary.count}</div></div>
-              <div><div className="text-xs font-medium text-gray-500">Total contract value</div><div className="text-lg font-bold text-gray-800">{fmtCurrencySum(summary.value.map)}</div>
+              <div><div className="text-xs font-medium text-gray-500">Total contract cost</div><div className="text-lg font-bold text-gray-800">{fmtCurrencySum(summary.value.map)}</div>
                 <div className="text-xs text-gray-400">{summary.value.n} with a value recorded</div></div>
               <div><div className="text-xs font-medium text-gray-500">Total annual amount</div><div className="text-lg font-bold text-gray-800">{fmtCurrencySum(summary.annual.map)}</div>
                 <div className="text-xs text-gray-400">{summary.annual.n} with an annual amount recorded</div></div>
-              <div><div className="text-xs font-medium text-gray-500">Avg. contract value</div><div className="text-lg font-bold text-gray-800">{fmtAverage(summary.value)}</div></div>
             </div>
           </Card>
 
@@ -224,7 +216,7 @@ export default function Contracts() {
                         {c.system_name && c.system_name !== c.title && <div className="text-xs text-gray-400">{c.system_name}</div>}
                         {c.sensitivity === 'restricted' && <span className="ml-2 text-[11px] font-semibold text-red-700 bg-red-50 rounded px-1.5 py-0.5" title="Restricted: only the owner, backup owner, named people, admins and auditors can see this contract.">Restricted</span>}
                         {c.no_original_exception && <span className="ml-2 text-[11px] font-semibold text-amber-800 bg-amber-100 rounded px-1.5 py-0.5" title={`Admin exception: no executed original is on file. Reason: ${c.no_original_reason}`}>No original</span>}
-                        {c.custom_msa && <span className="ml-2 text-[11px] font-semibold text-blue-800 bg-blue-50 rounded px-1.5 py-0.5" title='This contract has a custom MSA: a signed copy must be attached (document type "MSA copy") before it can go Active.'>Custom MSA</span>}</td>
+                        {c.custom_msa && <span className="ml-2 text-[11px] font-semibold text-blue-800 bg-blue-50 rounded px-1.5 py-0.5" title={`This contract has a custom Master Services Agreement (MSA): a signed copy must be attached (document type "${DOC_ROLE_LABELS.msa}") before it can go Active.`}>Custom MSA</span>}</td>
                       <td className="px-3 py-2">{c.counterparty?.name}</td>
                       <td className="px-3 py-2" title={c.type?.name}>{typeAbbrev(c.type?.name)}</td>
                       <td className="px-3 py-2"><StatusBadge status={c.status} /></td>

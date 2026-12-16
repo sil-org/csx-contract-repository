@@ -95,7 +95,7 @@ Define fields **before** bulk entry; inconsistent classification is hard to fix 
 | Termination for convenience? | Yes/No + notice days |
 
 ### 4.3 Financial fields (vendor, SOW)
-Contract value, currency, payment terms, billing frequency, budget code / cost center.
+Contract value, currency, payment terms, billing frequency, SuiteKey.
 
 ### 4.4 Relationships
 - **R-M2** Amendments link to the contract they amend; the record shows the current effective terms and the amendment history.

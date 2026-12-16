@@ -6,7 +6,7 @@ import {
   saveContract, addSignatory,
 } from '../lib/contracts'
 import { listDocuments, uploadDocument, openDocument, MAX_BYTES } from '../lib/documents'
-import { fmtDate, fmtDateTime, fmtMoney, fmtBytes, daysUntil, STATUS_LABELS, RENEWAL_LABELS, SIGN_ON_LABELS, PROVISIONS } from '../lib/format'
+import { fmtDate, fmtDateTime, fmtMoney, fmtBytes, daysUntil, STATUS_LABELS, RENEWAL_LABELS, SIGN_ON_LABELS, PROVISIONS, DOC_ROLE_LABELS } from '../lib/format'
 import { Page, SectionNav, StatusBadge, ErrorMsg, Loading, ConfidentialNote, KeyFacts, Field, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import {
   DocumentsPanel, DecisionPanel, MilestonesPanel, LinksPanel, AccessPanel, RelationshipsPanel, SignatoriesPanel, HistoryPanel,
@@ -271,9 +271,11 @@ export default function ContractPage({ edit = false }) {
       </>
     : canEdit && id && <Link to={`/contracts/${id}/edit`} className={btnSecondary}><Pencil size={14} /> Edit</Link>
 
-  const hasFinancialLater = editing || [form.annual_amount_note, form.currency, form.billing_frequency, form.payment_terms, form.budget_code].some(x => !isEmpty(x) && x !== 'USD')
+  // Always shown (not just once there's data to show) so the sections are discoverable from the
+  // contract overview page, not only while editing.
+  const hasFinancialLater = true
   const typeLabel = { mou: 'MOU details', sow: 'SOW details', vendor: 'Vendor details' }[kind]
-  const hasTypeDetails = !!typeLabel && (editing || Object.values(d).some(Boolean))
+  const hasTypeDetails = !!typeLabel
   const showSystem = kind === 'vendor' || kind === 'other'
   const provisionNames = PROVISIONS.filter(([k]) => form.provisions?.[k]).map(([, l]) => l)
   const hasDecision = !!id && contract?.status === 'active' && !!contract?.notice_deadline
@@ -297,7 +299,6 @@ export default function ContractPage({ edit = false }) {
     { id: 'documents', label: 'Documents', show: !!id },
     { id: 'milestones', label: 'Milestones', show: !!id && (sectionVisible.milestones ?? true) },
     { id: 'links', label: 'Working-copy links', show: !!id && (sectionVisible.links ?? true) },
-    { id: 'access', label: 'Access', show: !!id && contract?.sensitivity === 'restricted' },
     { id: 'signatories', label: 'Signatory history', show: !!id && (sectionVisible.signatories ?? true) },
     { id: 'relationships', label: 'Related contracts', show: !!id && (sectionVisible.relationships ?? true) },
     { id: 'history', label: 'History', show: !!id && can.seeAudit },
@@ -349,7 +350,7 @@ export default function ContractPage({ edit = false }) {
           <Group title="Financial">
             {fld('annual_amount', 'Annual amount', { req: true, type: 'number', step: '0.01', min: 0,
               view: v => (v === '' ? '' : `${fmtMoney(v, form.currency)} (≈ $${Math.round(v / 1000)}k)`) })}
-            {fld('value_amount', 'Total contract value', { type: 'number', step: '0.01', min: 0, view: v => (v === '' ? '' : fmtMoney(v, form.currency)) })}
+            {fld('value_amount', 'Total contract cost', { type: 'number', step: '0.01', min: 0, view: v => (v === '' ? '' : fmtMoney(v, form.currency)) })}
             <div className="col-span-2"><ConfidentialNote /></div>
           </Group>
 
@@ -423,6 +424,11 @@ export default function ContractPage({ edit = false }) {
               )}
             </div>
           )}
+          {id && contract.sensitivity === 'restricted' && (
+            <div className="md:col-span-2 border-t border-gray-100 pt-3">
+              <AccessPanel contract={contract} canEdit={canEdit} directory={ref.directory} profileId={profile?.id} bare />
+            </div>
+          )}
         </div>
       </Section>
 
@@ -433,7 +439,8 @@ export default function ContractPage({ edit = false }) {
             {fld('currency', 'Currency', { maxLength: 3 })}
             {fld('billing_frequency', 'Billing frequency')}
             {fld('payment_terms', 'Payment terms')}
-            {fld('budget_code', 'Budget code / cost center')}
+            {fld('budget_code', 'SuiteKey')}
+            {fld('pricing_info', 'More information / pricing', { cls: 'md:col-span-3' })}
           </div>
         </Section>
       )}
@@ -443,7 +450,6 @@ export default function ContractPage({ edit = false }) {
           <div className="grid md:grid-cols-2 gap-4">
             {fld('system_name', 'System / product', { hint: 'e.g. Zoom, Freshworks CRM: the thing the contract is for.' })}
             {fld('administrators', 'Administrator(s)', { hint: 'Names or email addresses.' })}
-            {fld('pricing_info', 'More information / pricing')}
             {fld('corporate_license', 'Corporate (organization-wide) license?', { options: TRI, view: v => triLabel(v) })}
             <div className="min-w-0">
               <span className="block text-xs font-semibold text-gray-600 mb-1">Sign-on method</span>
@@ -466,10 +472,10 @@ export default function ContractPage({ edit = false }) {
               view: v => v && <strong className="text-amber-800">{v}</strong> })}
             <div className="md:col-span-2">
               {editing
-                ? check('Custom MSA', 'custom_msa')
-                : fld('custom_msa', 'Custom MSA', { view: v => (v ? 'Yes' : '') })}
+                ? check('Custom Master Services Agreement (MSA)', 'custom_msa')
+                : fld('custom_msa', 'Custom Master Services Agreement (MSA)', { view: v => (v ? 'Yes' : '') })}
               {form.custom_msa && (
-                <p className="text-xs text-amber-700 mt-1">A copy of the MSA must be attached under Documents (type “MSA copy”) before this contract can be made Active.</p>
+                <p className="text-xs text-amber-700 mt-1">A copy of the Master Services Agreement (MSA) must be attached under Documents (type “{DOC_ROLE_LABELS.msa}”) before this contract can be made Active.</p>
               )}
             </div>
           </div>
@@ -557,7 +563,7 @@ export default function ContractPage({ edit = false }) {
           <span className="text-sm text-gray-500">{contract.type?.name} · {contract.counterparty?.name}</span>
           {contract.sensitivity === 'restricted' && <span className="text-[11px] font-semibold text-red-700 bg-red-50 rounded px-1.5 py-0.5" title="Restricted: only the owner, backup owner, named people, admins and auditors can see this contract.">Restricted</span>}
           {contract.no_original_exception && <span className="text-[11px] font-semibold text-amber-800 bg-amber-100 rounded px-1.5 py-0.5" title={`Admin exception: no executed original is on file. Reason: ${contract.no_original_reason}`}>Original not on file</span>}
-          {contract.custom_msa && <span className="text-[11px] font-semibold text-blue-800 bg-blue-50 rounded px-1.5 py-0.5" title='This contract has a custom MSA: a signed copy must be attached (document type "MSA copy") before it can go Active.'>Custom MSA</span>}
+          {contract.custom_msa && <span className="text-[11px] font-semibold text-blue-800 bg-blue-50 rounded px-1.5 py-0.5" title={`This contract has a custom Master Services Agreement (MSA): a signed copy must be attached (document type "${DOC_ROLE_LABELS.msa}") before it can go Active.`}>Custom MSA</span>}
           {contract.status === 'active' && contract.notice_deadline && days <= 60 && (
             <span className={`text-xs font-semibold rounded-full px-2 py-0.5 ${days < 0 ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
               {days < 0 ? `Notice deadline passed ${-days} days ago` : `Notice deadline in ${days} days`}
@@ -577,7 +583,6 @@ export default function ContractPage({ edit = false }) {
               <DocumentsPanel contract={contract} canEdit={canEdit} directory={ref.directory} onChange={() => setVersion(v => v + 1)} />
               <MilestonesPanel contract={contract} canEdit={canEdit} onVisible={setVisible('milestones')} />
               <LinksPanel contract={contract} canEdit={canEdit} profileId={profile?.id} onVisible={setVisible('links')} />
-              <AccessPanel contract={contract} canEdit={canEdit} directory={ref.directory} profileId={profile?.id} />
               <SignatoriesPanel contract={contract} canEdit={canEdit} profileId={profile?.id} onVisible={setVisible('signatories')} />
               <RelationshipsPanel contract={contract} allContracts={ref.contracts} onVisible={setVisible('relationships')} />
               {can.seeAudit && <HistoryPanel contract={contract} directory={ref.directory} />}

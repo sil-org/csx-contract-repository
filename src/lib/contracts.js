@@ -92,6 +92,11 @@ export async function grantAccess(contractId, profileId, grantedBy) {
 export async function revokeAccess(contractId, profileId) {
   return unwrap(await supabase.from('contract_access').delete().eq('contract_id', contractId).eq('profile_id', profileId))
 }
+// Server-side search over the full profiles table (not just contract_directory's already-related
+// people), for adding a new named viewer. Scoped to @sil.org addresses only (12_viewer_search.sql).
+export async function searchViewers(contractId, query) {
+  return unwrap(await supabase.rpc('contract_search_viewers', { p_contract: contractId, p_query: query }))
+}
 
 // Current signatory_name/signatory_email on `contracts` are a synced cache of the latest row here
 // on or before today (supabase/contracts/09_responsible_party_history.sql) -- add a dated entry

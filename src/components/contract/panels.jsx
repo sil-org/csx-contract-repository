@@ -5,7 +5,7 @@ import { Card, Field, ErrorMsg, btnPrimary, btnSecondary, inputCls } from '../ui
 import { fmtDate, fmtDateTime, fmtBytes, daysUntil, DOC_ROLE_LABELS, DECISION_LABELS } from '../../lib/format'
 import {
   listLinks, addLink, deleteLink, listMilestones, addMilestone, setMilestoneDone, deleteMilestone,
-  listDecisions, recordDecision, listAccess, grantAccess, revokeAccess, listAudit, listRelated,
+  listDecisions, recordDecision, listAccess, grantAccess, revokeAccess, searchViewers, listAudit, listRelated,
   listSignatories, addSignatory, deleteSignatory,
 } from '../../lib/contracts'
 import { listDocuments, uploadDocument, openDocument, ALLOWED_TYPES } from '../../lib/documents'
@@ -56,7 +56,7 @@ export function DocumentsPanel({ contract, canEdit, directory, onChange }) {
       )}
       {contract.custom_msa && !hasMsa && docs && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-3 py-2 mb-3">
-          This contract has a custom MSA, but no copy is on file. A contract can't be set to Active until one is uploaded as <strong>MSA copy</strong>.
+          This contract has a custom Master Services Agreement (MSA), but no copy is on file. A contract can't be set to Active until one is uploaded as <strong>{DOC_ROLE_LABELS.msa}</strong>.
         </div>
       )}
       <ul className="divide-y divide-gray-100 mb-4">
@@ -234,33 +234,78 @@ export function LinksPanel({ contract, canEdit, profileId, onVisible }) {
   )
 }
 
-// ── Named access for restricted contracts (R-U3) ─────────────────────────────
-export function AccessPanel({ contract, canEdit, directory, profileId }) {
+// ── Named viewers for restricted contracts (R-U3) ────────────────────────────
+// Autosuggest searches the whole profiles table (contract_search_viewers, 12_viewer_search.sql),
+// not just contract_directory's already-related people, so someone can be added as a viewer even
+// if they've never touched this contract before. Scoped server-side to @sil.org addresses.
+// `bare` renders without the Card wrapper, for embedding inside another section (Ownership &
+// visibility) instead of as its own page section.
+export function AccessPanel({ contract, canEdit, directory, profileId, bare }) {
   const [{ data: rows, error }, reload] = useLoad(() => listAccess(contract.id), [contract.id])
-  const [pick, setPick] = useState('')
+  const [query, setQuery] = useState('')
+  const [suggestions, setSuggestions] = useState([])
+  const [known, setKnown] = useState({}) // profile_id -> {display_name, primary_email}, for people just added that `directory` doesn't carry yet
   const [err, setErr] = useState(null)
   if (contract.sensitivity !== 'restricted') return null
   const act = fn => async () => { setErr(null); try { await fn(); reload() } catch (x) { setErr(x) } }
-  return (
-    <Card title="Who can see this restricted contract" id="access" icon={Lock}>
+  const label = pid => nameOf(directory, pid) !== 'Unknown' ? nameOf(directory, pid) : (known[pid]?.display_name || 'Unknown')
+
+  useEffect(() => {
+    const q = query.trim()
+    if (q.length < 2) { setSuggestions([]); return }
+    let current = true
+    const t = setTimeout(() => {
+      searchViewers(contract.id, q).then(res => { if (current) setSuggestions(res) }).catch(x => setErr(x))
+    }, 200)
+    return () => { current = false; clearTimeout(t) }
+  }, [query, contract.id])
+
+  const added = new Set((rows || []).map(r => r.profile_id))
+  const matches = suggestions.filter(s => !added.has(s.profile_id))
+
+  async function add(p) {
+    setErr(null)
+    try {
+      await grantAccess(contract.id, p.profile_id, profileId)
+      setKnown(k => ({ ...k, [p.profile_id]: p }))
+      setQuery(''); setSuggestions([]); reload()
+    } catch (x) { setErr(x) }
+  }
+
+  const body = (
+    <>
       <ErrorMsg error={error || err} />
       <p className="text-xs text-gray-500 mb-2">Always: the owner, backup owner, admins and auditors. Plus the people named here.</p>
       <ul className="mb-2 text-sm">
         {rows?.map(r => (
-          <li key={r.profile_id} className="py-1 flex items-center gap-3">{nameOf(directory, r.profile_id)}
+          <li key={r.profile_id} className="py-1 flex items-center gap-3">{label(r.profile_id)}
             {canEdit && <button className="text-gray-400 hover:text-red-600" aria-label="Remove access" onClick={act(() => revokeAccess(contract.id, r.profile_id))}><Trash2 size={14} /></button>}</li>
         ))}
         {rows && !rows.length && <li className="text-gray-400">No one else.</li>}
       </ul>
       {canEdit && (
-        <div className="flex gap-2">
-          <select className={inputCls} value={pick} onChange={e => setPick(e.target.value)}><option value="">Add a person…</option>
-            {directory.map(p => <option key={p.id} value={p.id}>{p.display_name}</option>)}</select>
-          <button className={btnSecondary} disabled={!pick} onClick={act(async () => { await grantAccess(contract.id, pick, profileId); setPick('') })}>Add</button>
+        <div className="relative max-w-sm">
+          <input className={inputCls} placeholder="Add a viewer by name or @sil.org email…" value={query} onChange={e => setQuery(e.target.value)} />
+          {query.trim().length >= 2 && (
+            <ul className="absolute z-10 left-0 right-0 bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-48 overflow-auto">
+              {matches.map(s => (
+                <li key={s.profile_id}>
+                  <button type="button" className="w-full text-left px-3 py-1.5 text-sm hover:bg-gray-50" onClick={() => add(s)}>
+                    {s.display_name} <span className="text-gray-400">{s.primary_email}</span>
+                  </button>
+                </li>
+              ))}
+              {!matches.length && <li className="px-3 py-1.5 text-sm text-gray-400">No matches.</li>}
+            </ul>
+          )}
+          <p className="text-xs text-gray-400 mt-1">Only @sil.org accounts are suggested.</p>
         </div>
       )}
-    </Card>
+    </>
   )
+  return bare
+    ? <div id="access">{body}</div>
+    : <Card title="Who can see this restricted contract" id="access" icon={Lock}>{body}</Card>
 }
 
 // ── Signatory history ─────────────────────────────────────────────────────────
