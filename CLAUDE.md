@@ -359,6 +359,45 @@ keep the positive-control checks, and for a new rule, break it on purpose once t
   happened to pass against the unrelated Notice-period-days value, "60 days" either way, so it wasn't
   actually testing what it claimed to). Verified: `npm run build` succeeds, `tests/ui/{pages,sheet_fields,
   users}.mjs` all pass (same pre-existing, unrelated `?decide=1` failure as every entry above).
+- **Built (2026-12-16):** several small contract-page fixes/changes from user feedback, all on `main`:
+  - Financial details and Vendor/MOU/SOW details were disappearing entirely on the **view** page
+    whenever none of their fields had data yet (`hasFinancialLater`/`hasTypeDetails` in
+    `ContractPage.jsx` used to gate on `editing || <some field is non-empty>`) — so an empty section
+    was simply invisible outside edit mode, not discoverable. Both now always render on the view page
+    too (edit mode already did), matching every other "add later" section.
+  - **Send reminders for this contract** already defaulted to checked (`EMPTY.reminders_enabled = true`
+    in `ContractPage.jsx`, matching the DB's `not null default true`) — verified in the browser, no
+    code change needed.
+  - "Budget code / cost center" relabeled to **SuiteKey** (`docs/REQUIREMENTS.md` too); the
+    `budget_code` column keeps its name, same precedent as the earlier Counterparty → Vendor relabel.
+  - "More information / pricing" (`pricing_info`) moved from System & subscription into Financial
+    details.
+  - "MSA" spelled out as **Master Services Agreement (MSA)** wherever it's a field label, checkbox,
+    hint or warning (`ContractPage.jsx`, `panels.jsx`'s `DocumentsPanel`, and `DOC_ROLE_LABELS.msa` in
+    `lib/format.js`, now "Master Services Agreement (MSA) copy"); left as the short "Custom MSA" on
+    the small status badges (`ContractPage.jsx`, `Contracts.jsx`) where space is tight, but spelled out
+    in full in those badges' tooltips.
+  - **Ownership & visibility now has a Viewers picker**, for restricted contracts, with autosuggest —
+    new `supabase/contracts/12_viewer_search.sql`: `contract_search_viewers(contract_id, query)`,
+    callable by anyone who can edit that contract, scoped server-side to `@sil.org` addresses only
+    (the shared Supabase project also holds license-manager profiles outside that domain). This
+    replaces the old "Access" panel's plain `<select>`, which only ever listed people
+    `contract_directory()` already knew about (owners, uploaders, decision-makers, etc.) — someone
+    never otherwise linked to a contract couldn't be added as a viewer at all. `AccessPanel` in
+    `panels.jsx` gained a `bare` prop (renders without its own Card) so it can be embedded directly in
+    the Ownership & visibility section instead of as a separate page section further down; the
+    standalone "Access" nav entry and panel placement were removed. New
+    `supabase/tests/90_viewer_search_test.sql` (added to `run.sh`'s migration list) covers: finds a
+    person `contract_directory()` would have missed, matches by name or email, excludes non-sil.org
+    addresses, the 2-character query minimum, and that only someone who can edit the contract gets
+    results. `lib/contracts.js` gained `searchViewers()`.
+  Verified this session: migrations 01→12 run clean twice in a row (via a disposable
+  `postgres:16-alpine` container, same approach as other entries above — this machine still has no
+  native PostgreSQL binaries), the full SQL suite passes, `npm run build` succeeds, and
+  `tests/ui/{pages,sheet_fields,users}.mjs` all pass (same pre-existing, unrelated `?decide=1` failure
+  as every entry above) plus an ad-hoc Playwright check of the new viewer autosuggest flow (search,
+  suggestion, add, and the added person showing by name rather than "Unknown"). **Migration 12 has
+  been run against the real Supabase project (2026-12-16).**
 - **Open decision:** whether the sheet's "Other Systems" tab (many rows with no contract) is imported, and as
   what — on hold (2026-10-08), revisit later.
 - **Planned, not built:** import of the existing tracking sheet (it is confidential — don't commit it);
