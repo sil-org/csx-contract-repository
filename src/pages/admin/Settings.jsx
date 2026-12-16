@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getSettings, saveSetting, listTypes, saveType, listDepartments, saveDepartment } from '../../lib/contracts'
-import { Page, Card, Field, ErrorMsg, Loading, btnPrimary, btnSecondary, inputCls } from '../../components/ui'
+import { Page, Card, SectionNav, Field, ErrorMsg, Loading, btnPrimary, btnSecondary, inputCls } from '../../components/ui'
 import AdminTabs from '../../components/AdminTabs'
 
 const KINDS = { mou: 'MOU fields', sow: 'SOW fields', vendor: 'Vendor fields', other: 'General' }
@@ -87,13 +87,22 @@ export default function AdminSettings() {
     try { await saveDepartment({ name: newDept.trim(), sort_order: 50 }); setNewDept(''); load() } catch (e2) { setErr(e2) }
   }
 
+  const navItems = [
+    { id: 'reminders', label: 'Reminders' },
+    { id: 'notifications', label: 'Notification requirements' },
+    { id: 'types', label: 'Contract types' },
+    { id: 'departments', label: 'Departments' },
+  ]
+
   return (
     <Page title="Settings" tabs={<AdminTabs />}>
       <ErrorMsg error={err} />
       {msg && <div className="bg-green-50 border border-green-200 text-green-800 text-sm rounded-lg px-3 py-2 mb-3">{msg}</div>}
       {!s ? <Loading /> : (
-        <>
-          <Card title="Reminders">
+        <div className="md:flex md:gap-8 md:items-start">
+          <SectionNav items={navItems} orientation="left" title="Settings" />
+          <div className="flex-1 min-w-0">
+          <Card id="reminders" title="Reminders">
             <form onSubmit={saveReminders} className="grid md:grid-cols-2 gap-4">
               <Field label="Reminder lead times (days before the notice deadline)" hint="Comma-separated, e.g. 120, 60, 14 — planning, decision, final.">
                 <input className={inputCls} value={form.leads} onChange={e => setForm(f => ({ ...f, leads: e.target.value }))} /></Field>
@@ -105,7 +114,7 @@ export default function AdminSettings() {
               <div className="md:col-span-2"><button className={btnPrimary}>Save reminder settings</button></div>
             </form>
           </Card>
-          <Card title="Notification requirements">
+          <Card id="notifications" title="Notification requirements">
             <form onSubmit={saveNotif} className="grid md:grid-cols-2 gap-4">
               <Field label="Termination notice lead times (days before the computed notice deadline)" hint="To the SIL signer and the contract owner, separately from the reminder above. Comma-separated, e.g. 90, 30.">
                 <input className={inputCls} value={notif.termLeads} onChange={e => setNotif(f => ({ ...f, termLeads: e.target.value }))} /></Field>
@@ -127,7 +136,7 @@ export default function AdminSettings() {
               <div className="md:col-span-2"><button className={btnPrimary}>Save notification settings</button></div>
             </form>
           </Card>
-          <Card title="Contract types">
+          <Card id="types" title="Contract types">
             <ul className="divide-y divide-gray-100 mb-3 text-sm">
               {types.map(t => (
                 <li key={t.id} className="py-2 flex items-center gap-3">
@@ -145,7 +154,7 @@ export default function AdminSettings() {
             </form>
             <p className="text-xs text-gray-400 mt-2">Retiring a type hides it from new contracts; existing contracts keep it.</p>
           </Card>
-          <Card title="Departments">
+          <Card id="departments" title="Departments">
             <ul className="divide-y divide-gray-100 mb-3 text-sm">
               {departments.map(d => (
                 <li key={d.id} className="py-2 flex items-center gap-3">
@@ -161,7 +170,8 @@ export default function AdminSettings() {
             </form>
             <p className="text-xs text-gray-400 mt-2">Retiring a department hides it from the contract form; existing contracts keep it.</p>
           </Card>
-        </>
+          </div>
+        </div>
       )}
     </Page>
   )

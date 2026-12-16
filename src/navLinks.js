@@ -1,8 +1,11 @@
-import { LayoutDashboard, FileText, Settings } from 'lucide-react'
+import { LayoutDashboard, FileText, Settings, Plus } from 'lucide-react'
 
 // Sidebar links. `roles` limits a link to specific contract roles (see AppLayout).
 export function getLinks() {
   return [
+    // Matches useCan().add (contributor/admin) — same gate as the "New contract"
+    // button on the Contracts list page.
+    { to: '/contracts/new', label: 'New contract', icon: Plus, roles: ['contributor', 'admin'] },
     { to: '/dashboard', label: 'Coming due', icon: LayoutDashboard },
     { to: '/contracts', label: 'Contracts', icon: FileText },
     // A single direct link, not an expandable submenu — switching between admin
