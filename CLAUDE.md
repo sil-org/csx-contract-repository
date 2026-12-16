@@ -460,6 +460,13 @@ keep the positive-control checks, and for a new rule, break it on purpose once t
   build` succeeds, and `tests/ui/{pages,sheet_fields,users}.mjs` all pass (same pre-existing,
   unrelated `?decide=1` failure as every entry above). **Migration 14 has been run against the real
   Supabase project (2026-12-16).**
+- **Built (2026-12-16, same day):** sidebar gained a top-level "New contract" link
+  (`src/navLinks.js`), gated to contributor/admin like the existing list-page button of the same
+  name. Admin Settings page (`src/pages/admin/Settings.jsx`) got the same sticky left `SectionNav`
+  (scrollspy highlighting) the contract detail/edit page uses, jumping between its four cards
+  (Reminders, Notification requirements, Contract types, Departments). No migration involved.
+  Verified: `npm run build` and `tests/ui/{pages,sheet_fields}.mjs` pass (same pre-existing,
+  unrelated `?decide=1` failure). Merged to `main` via PR #22.
 - **Open decision:** whether the sheet's "Other Systems" tab (many rows with no contract) is imported, and as
   what — on hold (2026-10-08), revisit later.
 - **Planned, not built:** import of the existing tracking sheet (it is confidential — don't commit it);
