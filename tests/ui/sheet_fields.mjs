@@ -92,6 +92,9 @@ await t.close()
 // still-optional sheet fields are saved as null/empty when left untouched ----
 t = await open('/contracts/new')
 await t.page.getByRole('heading', { name: 'System & subscription' }).waitFor({ timeout: 8000 })
+// Nothing is pre-selected on a new contract any more (no smart-guessed contract type), so pick one
+// explicitly — otherwise the party fields below read "Other party" rather than "Vendor".
+await t.page.locator('label', { hasText: 'Contract type' }).locator('select').selectOption(T1)
 await t.page.locator('label', { hasText: 'Title' }).first().locator('input').fill('Zoom')
 await t.page.locator('label', { hasText: 'Vendor' }).first().locator('input').fill('Zoom')
 await t.page.locator('label', { hasText: 'Vendor signer' }).locator('input').fill('Vee Vendor')
