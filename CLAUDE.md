@@ -398,6 +398,68 @@ keep the positive-control checks, and for a new rule, break it on purpose once t
   as every entry above) plus an ad-hoc Playwright check of the new viewer autosuggest flow (search,
   suggestion, add, and the added person showing by name rather than "Unknown"). **Migration 12 has
   been run against the real Supabase project (2026-12-16).**
+- **Built (2026-12-16, later):** Administrator(s) is now a list of linked accounts, not free text —
+  `supabase/contracts/13_contract_administrators.sql`: new `contract_administrators`
+  (contract_id, profile_id) join table, RLS'd the same as every other contract child table
+  (`contract_can_view`/`contract_can_edit`), audited via the generic trigger. Reuses
+  `contract_search_viewers()` (12) to find someone to add — no new search function needed, since
+  "an @sil.org account the current user can edit this contract to add" is exactly the same search
+  named viewers already use. Unlike named viewers, this applies to every contract regardless of
+  sensitivity (an administrator is useful information either way, not an access grant).
+  - `AccessPanel` in `panels.jsx` was split: the autosuggest add-box + list UI is now a shared
+    `ProfilePicker` (search, suggestions, add, remove, with a local name cache for someone just
+    added that the page's `directory` prop doesn't carry yet), used by both `AccessPanel` (named
+    viewers) and the new `AdministratorsField` export. `lib/contracts.js` gained
+    `listAdministrators`/`addAdministrator`/`removeAdministrator`.
+  - In `ContractPage.jsx`, `AdministratorsField` replaces the old free-text `fld('administrators', …)`
+    in System & subscription. For a not-yet-saved contract there's no id to attach it to, so it shows
+    a "save the contract first" hint instead (same limitation Documents/Milestones/etc. already have).
+    The old `administrators` text column is left in place (nothing dropped, same precedent as
+    `department`/`department_manager` in `11_simplified_signers.sql`) and is no longer written to by
+    the form; the contract page shows it read-only as an amber fallback note ("Previously recorded as
+    free text: *that value*. Add the linked account(s) above.") only while no linked administrators
+    exist yet, so old data isn't just hidden. The Contracts list's text search still matches the old
+    column, so it won't find a contract only by a newly-linked administrator's name/email — a known,
+    accepted gap (not in scope here).
+  - New `supabase/tests/95_contract_administrators_test.sql` (added to `run.sh`): RLS (editor can
+    add/remove, a non-editing viewer can still read the list but not change it), works on a standard
+    (not restricted) contract, more than one administrator at once, the legacy text column is
+    untouched by linking/unlinking, and both actions are audited. `tests/ui/sheet_fields.mjs` updated:
+    the removed free-text input/payload key, the legacy-text fallback note, and an explicit wait for
+    it (this field is now its own async fetch, like Documents/Milestones, so the test needed to wait
+    for it to resolve before reading the page's text — it was intermittently reading the page before
+    that fetch finished).
+  Verified this session: migrations 01→13 run clean twice in a row (disposable `postgres:16-alpine`
+  container), the full SQL suite passes, `npm run build` succeeds, `tests/ui/{pages,sheet_fields,
+  users}.mjs` all pass (same pre-existing, unrelated `?decide=1` failure as every entry above), plus
+  an ad-hoc Playwright check of the administrators autosuggest flow (search, suggestion, add, shows
+  by name, and that the old plain-text input is gone). **Migration 13 has been run against the real
+  Supabase project (2026-12-16).**
+- **Built (2026-12-16, same day):** Department became an admin-curated picklist instead of free-text
+  autocomplete — `supabase/contracts/14_departments.sql` (**not yet confirmed run against the real
+  Supabase project** — run it before merging this branch's app changes): new `contract_departments`
+  (id, name unique, sort_order, active), RLS'd read-for-any-contract-role / write-for-admin-only
+  (same shape as `contract_types` in `01_contracts_schema.sql`), audited via the generic trigger.
+  `contracts.department` stays the plain free-text column it already was (not a foreign key), so a
+  value typed before this list existed, or since retired, stays on the contract and stays selectable
+  on its own form — only *new* picks come from the curated list.
+  - New admin "Departments" card on the Settings page (`src/pages/admin/Settings.jsx`): list with
+    Retire/Restore per row (retiring hides it from new picks but keeps existing contracts' values,
+    same convention as contract types), and an add-new-department form. `lib/contracts.js` gained
+    `listDepartments`/`saveDepartment`, mirroring `listTypes`/`saveType`.
+  - `ContractPage.jsx`'s Department field (Ownership & visibility) is now a `<select>` sourced from
+    `listDepartments()` instead of free-text autocomplete, with a hint pointing admins at Settings
+    for anything not listed; a legacy or retired value already on the contract is injected into the
+    option list so saving the form doesn't silently clear it.
+  - New `supabase/tests/96_departments_test.sql` (added to `run.sh`): RLS (a viewer is denied adding
+    or retiring, an admin can do both), duplicate names rejected, retiring keeps the row rather than
+    deleting it, and both actions are audited. `tests/ui/pages.mjs` and `tests/ui/sheet_fields.mjs`
+    updated with department fixture data and an assertion that a picked department round-trips
+    unmodified through save.
+  Verified this session: migrations 01→14 run clean twice in a row (disposable `postgres:16-alpine`
+  container), the full SQL suite passes (including the new `96_departments_test.sql`), `npm run
+  build` succeeds, and `tests/ui/{pages,sheet_fields,users}.mjs` all pass (same pre-existing,
+  unrelated `?decide=1` failure as every entry above).
 - **Open decision:** whether the sheet's "Other Systems" tab (many rows with no contract) is imported, and as
   what — on hold (2026-10-08), revisit later.
 - **Planned, not built:** import of the existing tracking sheet (it is confidential — don't commit it);

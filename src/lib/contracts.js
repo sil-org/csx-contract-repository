@@ -28,6 +28,12 @@ export async function listTypes({ includeInactive = false } = {}) {
   return unwrap(await q)
 }
 
+export async function listDepartments({ includeInactive = false } = {}) {
+  let q = supabase.from('contract_departments').select('*').order('sort_order').order('name')
+  if (!includeInactive) q = q.eq('active', true)
+  return unwrap(await q)
+}
+
 export async function listCounterparties() {
   return unwrap(await supabase.from('contract_counterparties').select('id, name').order('name'))
 }
@@ -98,6 +104,18 @@ export async function searchViewers(contractId, query) {
   return unwrap(await supabase.rpc('contract_search_viewers', { p_contract: contractId, p_query: query }))
 }
 
+// Administrators are linked accounts, not free text (13_contract_administrators.sql) -- found via
+// the same contract_search_viewers() search as named viewers.
+export async function listAdministrators(contractId) {
+  return unwrap(await supabase.from('contract_administrators').select('profile_id').eq('contract_id', contractId))
+}
+export async function addAdministrator(contractId, profileId, addedBy) {
+  return unwrap(await supabase.from('contract_administrators').insert({ contract_id: contractId, profile_id: profileId, added_by: addedBy }))
+}
+export async function removeAdministrator(contractId, profileId) {
+  return unwrap(await supabase.from('contract_administrators').delete().eq('contract_id', contractId).eq('profile_id', profileId))
+}
+
 // Current signatory_name/signatory_email on `contracts` are a synced cache of the latest row here
 // on or before today (supabase/contracts/09_responsible_party_history.sql) -- add a dated entry
 // rather than editing those columns directly, so the history stays accurate for long-running contracts.
@@ -147,6 +165,10 @@ export async function saveSetting(key, value) {
 
 export async function saveType(type) {
   return unwrap(await supabase.from('contract_types').upsert(type))
+}
+
+export async function saveDepartment(department) {
+  return unwrap(await supabase.from('contract_departments').upsert(department))
 }
 
 export async function listReminderLog(limit = 200) {

@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useLocation, Link } from 'react-router-dom'
 import { Pencil, ExternalLink, FileText, DollarSign, CalendarDays, Settings2, ListChecks, Link2, Lock } from 'lucide-react'
 import {
-  getContract, listTypes, listCounterparties, getDirectory, listContracts, findOrCreateCounterparty,
+  getContract, listTypes, listDepartments, listCounterparties, getDirectory, listContracts, findOrCreateCounterparty,
   saveContract, addSignatory,
 } from '../lib/contracts'
 import { listDocuments, uploadDocument, openDocument, MAX_BYTES } from '../lib/documents'
 import { fmtDate, fmtDateTime, fmtMoney, fmtBytes, daysUntil, STATUS_LABELS, RENEWAL_LABELS, SIGN_ON_LABELS, PROVISIONS, DOC_ROLE_LABELS } from '../lib/format'
 import { Page, SectionNav, StatusBadge, ErrorMsg, Loading, ConfidentialNote, KeyFacts, Field, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import {
-  DocumentsPanel, DecisionPanel, MilestonesPanel, LinksPanel, AccessPanel, RelationshipsPanel, SignatoriesPanel, HistoryPanel,
+  DocumentsPanel, DecisionPanel, MilestonesPanel, LinksPanel, AccessPanel, AdministratorsField, RelationshipsPanel, SignatoriesPanel, HistoryPanel,
 } from '../components/contract/panels'
 import { useAuth, useCan } from '../context/AuthContext'
 
@@ -25,10 +25,10 @@ const EMPTY = {
   value_amount: '', currency: 'USD', payment_terms: '', billing_frequency: '', budget_code: '',
   amends_id: '', superseded_by_id: '', reminders_enabled: true, details: {}, provisions: {},
   system_name: '', counterparty_signer_name: '', counterparty_signed_date: '', annual_amount: '', annual_amount_note: '', mission_justification: '',
-  initial_contract_date: '', signatory_name: '', signatory_email: '', last_renewal_date: '', notice_terms: '', administrators: '',
+  initial_contract_date: '', signatory_name: '', signatory_email: '', last_renewal_date: '', notice_terms: '',
   corporate_license: '', sign_on_methods: [], pricing_info: '', vendor_contact_note: '',
   no_original_exception: false, no_original_reason: '',
-  contract_length_years: '', custom_msa: false,
+  contract_length_years: '', custom_msa: false, department: '',
   termination_date: '', amended_date: '', amendment_description: '',
 }
 
@@ -105,9 +105,9 @@ export default function ContractPage({ edit = false }) {
 
   useEffect(() => {
     setLoading(true)
-    Promise.all([listTypes(), listCounterparties(), getDirectory(), listContracts(), id ? getContract(id) : null, id ? listDocuments(id) : []])
-      .then(([types, counterparties, directory, contracts, existing, documents]) => {
-        setRef({ types, counterparties, directory, contracts })
+    Promise.all([listTypes(), listDepartments(), listCounterparties(), getDirectory(), listContracts(), id ? getContract(id) : null, id ? listDocuments(id) : []])
+      .then(([types, departments, counterparties, directory, contracts, existing, documents]) => {
+        setRef({ types, departments, counterparties, directory, contracts })
         setDocs(documents)
         if (id) {
           if (!existing) throw new Error('Contract not found, or you do not have access to it.')
@@ -139,6 +139,11 @@ export default function ContractPage({ edit = false }) {
   const contractOpts = ref.contracts.filter(c => c.id !== id).map(c => [c.id, `${c.title} — ${c.counterparty?.name}`])
   const originals = docs.filter(x => x.role === 'original').sort((a, b) => b.version - a.version)
   const latestOriginal = originals[0]
+  // The dropdown is the admin-curated list; a legacy value typed before that list existed (or a
+  // since-retired department) stays selectable so saving the form doesn't silently clear it.
+  const departmentNames = ref.departments.map(dep => dep.name)
+  const departmentOptions = (form.department && !departmentNames.includes(form.department) ? [form.department, ...departmentNames] : departmentNames)
+    .map(n => [n, n])
 
   const deadline = editing || !contract
     ? (!form.evergreen && form.expiration_date && form.notice_period_days !== '' ? addDays(form.expiration_date, -Number(form.notice_period_days)) : null)
@@ -202,7 +207,7 @@ export default function ContractPage({ edit = false }) {
       const counterparty_id = await findOrCreateCounterparty(form.counterparty)
       const fields = {
         title: form.title.trim(), type_id: form.type_id, counterparty_id, owner_id: form.owner_id,
-        backup_owner_id: nz(form.backup_owner_id),
+        backup_owner_id: nz(form.backup_owner_id), department: nz(form.department),
         effective_date: nz(form.effective_date), signed_date: nz(form.signed_date),
         expiration_date: nz(form.expiration_date), evergreen: form.evergreen,
         sensitivity: form.sensitivity,
@@ -223,7 +228,7 @@ export default function ContractPage({ edit = false }) {
         // in sync from contract_signatories (see Signatory history on the contract page), not editable here.
         ...(id ? {} : { signatory_name: nz(form.signatory_name), signatory_email: nz(form.signatory_email) }),
         last_renewal_date: nz(form.last_renewal_date), notice_terms: nz(form.notice_terms),
-        administrators: nz(form.administrators), corporate_license: triOut(form.corporate_license), sign_on_methods: form.sign_on_methods,
+        corporate_license: triOut(form.corporate_license), sign_on_methods: form.sign_on_methods,
         pricing_info: nz(form.pricing_info), vendor_contact_note: nz(form.vendor_contact_note),
         contract_length_years: num(form.contract_length_years),
         custom_msa: form.custom_msa,
@@ -398,6 +403,7 @@ export default function ContractPage({ edit = false }) {
       <Section id="ownership" title="Ownership & visibility" icon={Lock}>
         <div className="grid md:grid-cols-2 gap-4">
           {fld('backup_owner_id', 'Backup owner', { options: [['', 'None'], ...people], view: v => nameOf(v), hint: 'Also receives reminders, and escalations.' })}
+          {fld('department', 'Department', { options: [['', 'None'], ...departmentOptions], hint: 'Not listed? An admin adds it under Settings first.' })}
           {fld('sensitivity', 'Visibility', { noBlank: true, options: [['standard', 'Standard'], ['restricted', 'Restricted']],
             hint: 'Restricted: only the owner, backup, named people, admins and auditors can see it.' })}
           {fld('tags', 'Tags', { hint: 'Comma-separated.' })}
@@ -449,7 +455,12 @@ export default function ContractPage({ edit = false }) {
         <Section id="system" title="System & subscription" icon={Settings2}>
           <div className="grid md:grid-cols-2 gap-4">
             {fld('system_name', 'System / product', { hint: 'e.g. Zoom, Freshworks CRM: the thing the contract is for.' })}
-            {fld('administrators', 'Administrator(s)', { hint: 'Names or email addresses.' })}
+            {id
+              ? <AdministratorsField contract={contract} canEdit={canEdit} directory={ref.directory} profileId={profile?.id} />
+              : <div className="min-w-0">
+                  <span className="block text-xs font-semibold text-gray-600 mb-1">Administrator(s)</span>
+                  <p className="text-sm text-gray-300 py-1.5">Save the contract first, then add administrators by email.</p>
+                </div>}
             {fld('corporate_license', 'Corporate (organization-wide) license?', { options: TRI, view: v => triLabel(v) })}
             <div className="min-w-0">
               <span className="block text-xs font-semibold text-gray-600 mb-1">Sign-on method</span>
