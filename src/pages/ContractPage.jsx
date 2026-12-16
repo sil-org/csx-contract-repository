@@ -60,7 +60,7 @@ function Group({ title, children, note }) {
   return (
     <div className="min-w-0">
       <h3 className="text-[11px] font-bold uppercase tracking-wider text-brand border-b border-gray-200 pb-1.5 mb-3">{title}</h3>
-      <div className="grid grid-cols-3 gap-x-4 gap-y-3">{children}</div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3">{children}</div>
       {note && <p className="text-xs text-gray-500 mt-3">{note}</p>}
     </div>
   )
@@ -135,7 +135,6 @@ export default function ContractPage({ edit = false }) {
   // "Vendor" fits a vendor contract; for an MOU or SOW the same field is simply the other party.
   const party = kind === 'vendor' ? 'Vendor' : 'Other party'
   const nameOf = pid => ref.directory.find(p => p.id === pid)?.display_name
-  const emailOf = pid => ref.directory.find(p => p.id === pid)?.primary_email
   const people = ref.directory.map(p => [p.id, p.display_name])
   const contractOpts = ref.contracts.filter(c => c.id !== id).map(c => [c.id, `${c.title} — ${c.counterparty?.name}`])
   const originals = docs.filter(x => x.role === 'original').sort((a, b) => b.version - a.version)
@@ -345,16 +344,11 @@ export default function ContractPage({ edit = false }) {
     <form id="contract-form" onSubmit={submit}>
       <Section id="essentials" title="Essentials" essentials icon={FileText}
         hint={editing ? 'Enough to get started. Everything below can be added later.' : undefined}>
-        <div className="space-y-6">
+        <div className="grid md:grid-cols-2 gap-x-8 gap-y-6">
           <Group title="The contract">
-            {fld('title', 'Title', { req: true })}
+            {fld('title', 'Title', { req: true, cls: 'col-span-2' })}
             {fld('type_id', 'Contract type', { req: true, noBlank: true, options: ref.types.map(t => [t.id, t.name]) })}
-            {editing ? (
-              <Field label={party} required hint={kind === 'vendor' ? 'Pick an existing one to avoid duplicates, or type a new name.' : 'The organization that signs with SIL.'}>
-                <input className={inputCls} list="counterparties" required value={form.counterparty} onChange={e => set('counterparty', e.target.value)} />
-                <datalist id="counterparties">{ref.counterparties.map(c => <option key={c.id} value={c.name} />)}</datalist>
-              </Field>
-            ) : fld('counterparty', party, { req: true })}
+            {fld('owner_id', 'Internal owner', { req: true, options: people, view: v => nameOf(v), hint: 'Receives this contract’s reminders. Not listed? An admin adds them under Users & roles first.' })}
             {id && editing && fld('status', 'Status', { noBlank: true, options: Object.entries(STATUS_LABELS), hint: 'Active needs an executed original, plus effective and signed dates.' })}
           </Group>
 
@@ -362,24 +356,21 @@ export default function ContractPage({ edit = false }) {
             {fld('annual_amount', 'Annual amount', { req: true, type: 'number', step: '0.01', min: 0,
               view: v => (v === '' ? '' : `${fmtMoney(v, form.currency)} (≈ $${Math.round(v / 1000)}k)`) })}
             {fld('value_amount', 'Total contract cost', { type: 'number', step: '0.01', min: 0, view: v => (v === '' ? '' : fmtMoney(v, form.currency)) })}
-            {fld('budget_code', 'SuiteKey')}
-            <div className="col-span-3"><ConfidentialNote /></div>
+            <div className="col-span-2"><ConfidentialNote /></div>
           </Group>
 
           <Group title="Signers" note={id && editing ? 'The SIL signer changes through Signatory history below, so there is one dated record of who was responsible when.' : undefined}>
+            {editing ? (
+              <Field label={party} required hint={kind === 'vendor' ? 'Pick an existing one to avoid duplicates, or type a new name.' : 'The organization that signs with SIL.'} className="col-span-2">
+                <input className={inputCls} list="counterparties" required value={form.counterparty} onChange={e => set('counterparty', e.target.value)} />
+                <datalist id="counterparties">{ref.counterparties.map(c => <option key={c.id} value={c.name} />)}</datalist>
+              </Field>
+            ) : fld('counterparty', party, { req: true, cls: 'col-span-2' })}
             {fld('signatory_name', id ? 'Current SIL signer' : 'SIL signer', { req: !id, disabled: !!id })}
-            {fld('signatory_email', 'SIL signer email', { req: !id, type: 'email', disabled: !!id })}
             {fld('signed_date', 'SIL signed on', { req: true, type: 'date', view: v => v && fmtDate(v) })}
+            {fld('signatory_email', 'SIL signer email', { req: !id, type: 'email', disabled: !!id, cls: 'col-span-2' })}
             {fld('counterparty_signer_name', `${party} signer`, { req: true })}
-            <DetailField {...{ editing, d, setDetail }} k="vendor_email" label={`${party} email`} type="email" />
             {fld('counterparty_signed_date', `${party} signed on`, { req: true, type: 'date', view: v => v && fmtDate(v) })}
-          </Group>
-
-          <Group title="Ownership">
-            {fld('owner_id', 'Internal owner', { req: true, options: people,
-              view: v => (nameOf(v) ? `${nameOf(v)}${emailOf(v) ? ` (${emailOf(v)})` : ''}` : undefined),
-              hint: 'Receives this contract’s reminders. Not listed? An admin adds them under Users & roles first.' })}
-            {fld('department', 'Department', { options: [['', 'None'], ...departmentOptions], hint: 'Not listed? An admin adds it under Settings first.' })}
           </Group>
 
           <Group title="Dates">
@@ -392,8 +383,8 @@ export default function ContractPage({ edit = false }) {
             {fld('notice_period_days', 'Notice period (days)', { req: true, type: 'number', min: 0,
               hint: 'Days before expiry that notice of non-renewal is due.',
               view: v => (v !== '' && Number(v) > 0 ? `${v} days` : form.expiration_date ? 'None (deadline is the expiry)' : '') })}
-            {editing && check('Evergreen (no fixed end date)', 'evergreen')}
-            <div className="col-span-3 text-sm bg-brand/5 rounded-lg px-3 py-2">
+            {editing && <div className="col-span-2">{check('Evergreen (no fixed end date)', 'evergreen')}</div>}
+            <div className="col-span-2 text-sm bg-brand/5 rounded-lg px-3 py-2">
               {deadline
                 ? <>Last day to give notice: <strong>{fmtDate(deadline)}</strong>. Reminders count down to this date.</>
                 : 'Enter an expiration date and notice period to see the last day to give notice.'}
@@ -412,6 +403,7 @@ export default function ContractPage({ edit = false }) {
       <Section id="ownership" title="Ownership & visibility" icon={Lock}>
         <div className="grid md:grid-cols-2 gap-4">
           {fld('backup_owner_id', 'Backup owner', { options: [['', 'None'], ...people], view: v => nameOf(v), hint: 'Also receives reminders, and escalations.' })}
+          {fld('department', 'Department', { options: [['', 'None'], ...departmentOptions], hint: 'Not listed? An admin adds it under Settings first.' })}
           {fld('sensitivity', 'Visibility', { noBlank: true, options: [['standard', 'Standard'], ['restricted', 'Restricted']],
             hint: 'Restricted: only the owner, backup, named people, admins and auditors can see it.' })}
           {fld('tags', 'Tags', { hint: 'Comma-separated.' })}
@@ -453,6 +445,7 @@ export default function ContractPage({ edit = false }) {
             {fld('currency', 'Currency', { maxLength: 3 })}
             {fld('billing_frequency', 'Billing frequency')}
             {fld('payment_terms', 'Payment terms')}
+            {fld('budget_code', 'SuiteKey')}
             {fld('pricing_info', 'More information / pricing', { cls: 'md:col-span-3' })}
           </div>
         </Section>
@@ -538,6 +531,7 @@ export default function ContractPage({ edit = false }) {
         <Section id="type-details" title="Vendor details" icon={ListChecks}>
           <div className="grid md:grid-cols-2 gap-4">
             <DetailField {...{ editing, d, setDetail }} k="vendor_contact" label="Vendor contact" />
+            <DetailField {...{ editing, d, setDetail }} k="vendor_email" label="Vendor email" type="email" />
           </div>
         </Section>
       )}
