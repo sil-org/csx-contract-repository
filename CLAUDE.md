@@ -436,8 +436,7 @@ keep the positive-control checks, and for a new rule, break it on purpose once t
   by name, and that the old plain-text input is gone). **Migration 13 has been run against the real
   Supabase project (2026-12-16).**
 - **Built (2026-12-16, same day):** Department became an admin-curated picklist instead of free-text
-  autocomplete — `supabase/contracts/14_departments.sql` (**not yet confirmed run against the real
-  Supabase project** — run it before merging this branch's app changes): new `contract_departments`
+  autocomplete — `supabase/contracts/14_departments.sql`: new `contract_departments`
   (id, name unique, sort_order, active), RLS'd read-for-any-contract-role / write-for-admin-only
   (same shape as `contract_types` in `01_contracts_schema.sql`), audited via the generic trigger.
   `contracts.department` stays the plain free-text column it already was (not a foreign key), so a
@@ -459,7 +458,8 @@ keep the positive-control checks, and for a new rule, break it on purpose once t
   Verified this session: migrations 01→14 run clean twice in a row (disposable `postgres:16-alpine`
   container), the full SQL suite passes (including the new `96_departments_test.sql`), `npm run
   build` succeeds, and `tests/ui/{pages,sheet_fields,users}.mjs` all pass (same pre-existing,
-  unrelated `?decide=1` failure as every entry above).
+  unrelated `?decide=1` failure as every entry above). **Migration 14 has been run against the real
+  Supabase project (2026-12-16).**
 - **Open decision:** whether the sheet's "Other Systems" tab (many rows with no contract) is imported, and as
   what — on hold (2026-10-08), revisit later.
 - **Planned, not built:** import of the existing tracking sheet (it is confidential — don't commit it);
