@@ -491,8 +491,8 @@ keep the positive-control checks, and for a new rule, break it on purpose once t
   filling the party fields, since nothing is pre-selected to make them read "Vendor" any more.
   Verified: `npm run build` and `tests/ui/{pages,sheet_fields,users}.mjs` all pass (same
   pre-existing, unrelated `?decide=1` failure). No migration involved. Merged to `main` via PR #26.
-- **Built (2026-12-17):** default role — `15_default_contributor.sql` (**not yet run against the real
-  Supabase project; no app change needed, so no ordering constraint**). Any profile with no
+- **Built (2026-12-17):** default role — `15_default_contributor.sql` (**run against the real
+  Supabase project, 2026-12-17**; no app change needed, so no ordering constraint). Any profile with no
   `contract_roles` row is now a **contributor** (`contract_role_of()` falls back to it), so everyone who can
   sign in can create contracts(no domain check — sign-in is SSO-only). An explicit
   row still wins; deleting one now means "back to default", not "no access" (Users page option relabeled).
