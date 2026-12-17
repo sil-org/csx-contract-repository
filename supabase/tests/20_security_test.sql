@@ -76,8 +76,7 @@ insert into profiles (id, display_name, primary_email, role) values
   ('00000000-0000-0000-0000-0000000000a4', 'Vic Viewer',    'vic@sil.org',     'member'),
   ('00000000-0000-0000-0000-0000000000a5', 'Aud Auditor',   'aud@sil.org',     'member'),
   ('00000000-0000-0000-0000-0000000000a6', 'Nora NoRole',   'nora@sil.org',    'member'),
-  ('00000000-0000-0000-0000-0000000000a7', 'Lou LicenseAdmin', 'lou@sil.org',  'admin'),    -- license-manager admin!
-  ('00000000-0000-0000-0000-0000000000a8', 'Olga Outsider', 'olga@example.com', 'member');  -- license-manager profile outside sil.org
+  ('00000000-0000-0000-0000-0000000000a7', 'Lou LicenseAdmin', 'lou@sil.org',  'admin');   -- license-manager admin!
 insert into linked_accounts (supabase_user_id, profile_id, email)
 select ('10000000-0000-0000-0000-0000000000' || right(id::text, 2))::uuid, id, primary_email from profiles;
 
@@ -95,6 +94,7 @@ insert into contract_roles (profile_id, role) values
 \set aud     '10000000-0000-0000-0000-0000000000a5'
 \set nora    '10000000-0000-0000-0000-0000000000a6'
 \set lou     '10000000-0000-0000-0000-0000000000a7'
+-- olga: signed in (valid auth user id) but linked to no profile
 \set olga    '10000000-0000-0000-0000-0000000000a8'
 \set P_cora  '00000000-0000-0000-0000-0000000000a2'
 \set P_carl  '00000000-0000-0000-0000-0000000000a3'
@@ -118,28 +118,27 @@ select t_eq('persona: admin',       t_myrole(:'admin'), 'admin');
 select t_eq('persona: contributor', t_myrole(:'cora'),  'contributor');
 select t_eq('persona: viewer',      t_myrole(:'vic'),   'viewer');
 select t_eq('persona: auditor',     t_myrole(:'aud'),   'auditor');
--- Default role (15_default_contributor.sql): a sil.org profile with no contract_roles row is a contributor...
+-- Default role (15_default_contributor.sql): a profile with no contract_roles row is a contributor...
 select t_eq('persona: no role row => default contributor', t_myrole(:'nora'),  'contributor');
 select t_eq('  ...and really has no contract_roles row', (select count(*)::int from contract_roles where profile_id = '00000000-0000-0000-0000-0000000000a6'), 0);
 -- ...but a license-manager admin gets only that default, never contract admin...
 select t_eq('persona: license-manager admin is only a default contributor here', t_myrole(:'lou'), 'contributor');
--- ...and a profile outside sil.org gets nothing at all.
-select t_eq('persona: non-sil.org profile has no contract role', t_myrole(:'olga'), 'none');
+-- ...and a user with no profile at all gets nothing.
 select t_eq('license-manager admin is an admin in profiles',
   (select role::text from profiles where id = '00000000-0000-0000-0000-0000000000a7'), 'admin');
 select t_eq('admin can read all roles', t_count(:'admin', 'select * from contract_roles'), 5);
 select t_eq('contributor reads only their own role row', t_count(:'cora', 'select * from contract_roles'), 1);
 
 -- ── defaults: sil.org staff are contributors; anyone else has no access ──────
-select t_denied('non-sil.org profile cannot create a contract', :'olga',
+select t_denied('user with no profile cannot create a contract', :'olga',
   $q$insert into contracts (title, type_id, counterparty_id, owner_id, department)
-     values ('x', (select id from contract_types limit 1), '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a8', 'd')$q$);
-select t_eq('non-sil.org profile sees no counterparties', t_count(:'olga', 'select * from contract_counterparties'), 0);
-select t_eq('non-sil.org profile gets an empty directory', t_count(:'olga', 'select * from contract_directory()'), 0);
-select t_eq('non-sil.org profile sees no settings', t_count(:'olga', 'select * from contract_settings'), 0);
-select t_eq('non-sil.org profile sees no types', t_count(:'olga', 'select * from contract_types'), 0);
-select t_denied('non-sil.org profile cannot grant themselves a contract role', :'olga',
-  $q$insert into contract_roles (profile_id, role) values ('00000000-0000-0000-0000-0000000000a8', 'admin')$q$);
+     values ('x', (select id from contract_types limit 1), '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a6', 'd')$q$);
+select t_eq('user with no profile sees no counterparties', t_count(:'olga', 'select * from contract_counterparties'), 0);
+select t_eq('user with no profile gets an empty directory', t_count(:'olga', 'select * from contract_directory()'), 0);
+select t_eq('user with no profile sees no settings', t_count(:'olga', 'select * from contract_settings'), 0);
+select t_eq('user with no profile sees no types', t_count(:'olga', 'select * from contract_types'), 0);
+select t_denied('user with no profile cannot grant themselves a contract role', :'olga',
+  $q$insert into contract_roles (profile_id, role) values ('00000000-0000-0000-0000-0000000000a6', 'admin')$q$);
 select t_eq('license-manager admin is not a contract admin (cannot read others'' roles)', t_count(:'lou', 'select * from contract_roles'), 0);
 select t_denied('license-manager admin cannot change contract settings', :'lou',
   $q$insert into contract_settings (key, value) values ('x', '1')$q$);
@@ -203,7 +202,7 @@ select t_eq('viewer sees the standard contract',  t_count(:'vic',  $q$select * f
 select t_eq('another contributor cannot see a Standard contract they have no link to', t_count(:'carl', $q$select * from contracts where title = 'Cora standard'$q$), 0);
 select t_eq('default contributor cannot see a Standard contract they have no link to', t_count(:'nora', $q$select * from contracts where title = 'Cora standard'$q$), 0);
 select t_eq('license-manager admin cannot see someone else''s Standard contract', t_count(:'lou', $q$select * from contracts where title = 'Cora standard'$q$), 0);
-select t_eq('non-sil.org profile cannot see any contract', t_count(:'olga', 'select * from contracts'), 0);
+select t_eq('user with no profile cannot see any contract', t_count(:'olga', 'select * from contracts'), 0);
 select t_eq('default contributor sees exactly their own contract', t_count(:'nora', 'select * from contracts'), 1);
 select t_eq('owner still sees their Standard contract', t_count(:'cora', $q$select * from contracts where title = 'Cora standard'$q$), 1);
 select t_eq('viewer cannot see the restricted contract', t_count(:'vic',  $q$select * from contracts where title = 'Restricted matter'$q$), 0);
@@ -377,7 +376,7 @@ select 'Owned by a person with no role', (select id from contract_types limit 1)
        '00000000-0000-0000-0000-0000000000a6', 'Ops';
 select t_eq('an owner without a role still resolves to a name', t_count(:'cora', $q$select * from contract_directory() where primary_email = 'nora@sil.org'$q$), 1);
 select t_eq('default contributor gets the (small) directory too', t_count(:'nora', 'select * from contract_directory()') > 0, true);
-select t_eq('non-sil.org profile still gets an empty directory', t_count(:'olga', 'select * from contract_directory()'), 0);
+select t_eq('user with no profile still gets an empty directory', t_count(:'olga', 'select * from contract_directory()'), 0);
 select t_denied('cannot demote the last admin', :'admin',
   $q$update contract_roles set role = 'viewer' where profile_id = '00000000-0000-0000-0000-0000000000a1'$q$, 'last contract admin');
 select t_denied('cannot delete the last admin', :'admin',

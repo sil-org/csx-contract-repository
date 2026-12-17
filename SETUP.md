@@ -35,8 +35,8 @@ is SSO-only), so most of the usual "new app" setup is already done. Do these in 
    ```
    Everyone else is assigned a role from **Admin → Users & roles**: search for the person under *Add a person*
    (they appear once they have signed in to any SIL app or been imported into the license manager) and pick a role. Without a role, every
-   `@sil.org` account is a **Contributor** (migration 15): it can create contracts and sees only the ones it owns, backs up or is named on.
-   Profiles outside sil.org have no access until given a role. License-manager admins get no *extra* contract access automatically.
+   signed-in user is a **Contributor** (migration 15): they can create contracts and see only the ones they own, back up or are named on.
+   License-manager admins get no *extra* contract access automatically.
 
 ## 2. S3 bucket for the documents
 

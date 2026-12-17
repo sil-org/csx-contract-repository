@@ -2,7 +2,7 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { signOut } from '../lib/auth'
 
-// Signed in, but with no contract role and no default one (the default Contributor role only applies to sil.org accounts).
+// Only reachable if sign-in succeeded but there is no profile, since everyone with a profile is a default Contributor.
 export default function NoAccess() {
   const { session, profile, contractRole, loading } = useAuth()
   if (loading) return <div className="min-h-screen flex items-center justify-center text-gray-400">Loading…</div>
