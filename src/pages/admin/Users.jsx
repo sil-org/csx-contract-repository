@@ -7,16 +7,17 @@ import AdminTabs from '../../components/AdminTabs'
 import { useAuth } from '../../context/AuthContext'
 
 const DESCRIPTIONS = {
-  viewer: 'search and view contracts they are allowed to see',
-  contributor: 'add contracts and upload files; edit contracts they own or back up',
+  viewer: 'search and view all contracts except Restricted ones they are not named on',
+  contributor: 'the default for every sil.org account: add contracts and see/edit only those they own, back up or are named on',
   auditor: 'read-only access to everything, including the audit log',
   admin: 'manage users, types, settings and edit any contract',
 }
 
 // Contract roles are separate from license-manager roles: being a license-manager
-// admin gives no access here. This page lists only people who HAVE a role; to give
-// someone access, search for them under "Add a person" (the shared project has
-// thousands of profiles, so they are never all loaded at once).
+// admin gives no access here. Every sil.org account is a Contributor by default (see
+// 15_default_contributor.sql); this page lists only people with an EXPLICIT role, to give
+// someone more (or less) than that, search for them under "Add a person" (the shared project
+// has thousands of profiles, so they are never all loaded at once).
 export default function AdminUsers() {
   const { profile } = useAuth()
   const [state, setState] = useState({ loading: true })
@@ -54,7 +55,7 @@ export default function AdminUsers() {
                 <td className="py-2">
                   <select className={inputCls + ' max-w-[11rem]'} value={u.role} onChange={e => change(u, e.target.value)}>
                     {Object.entries(ROLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                    <option value="">Remove access</option>
+                    <option value="">Reset to default (Contributor)</option>
                   </select>
                 </td>
               </tr>

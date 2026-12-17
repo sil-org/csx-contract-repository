@@ -24,7 +24,7 @@ tool (no drafting, routing or signing). Requirements: `docs/REQUIREMENTS.md`. Se
   (`app: 'contracts'`, sender "Contract Repository"). Anchored to the **notice deadline**, not the expiry.
 
 ## Where things are
-- `supabase/contracts/` — migrations **01–05**, run by hand in the Supabase SQL Editor, in order. All re-runnable.
+- `supabase/contracts/` — migrations **01–15** (see State below), run by hand in the Supabase SQL Editor, in order. All re-runnable.
   `02` needs pg_cron/Vault (Supabase only). When changing the schema, add a new numbered file; don't edit one
   that has already been run in production unless it stays safe to re-run.
 - `supabase/functions/` — `contract-documents`, `contract-reminders`, `_shared`.
@@ -491,6 +491,17 @@ keep the positive-control checks, and for a new rule, break it on purpose once t
   filling the party fields, since nothing is pre-selected to make them read "Vendor" any more.
   Verified: `npm run build` and `tests/ui/{pages,sheet_fields,users}.mjs` all pass (same
   pre-existing, unrelated `?decide=1` failure). No migration involved. Merged to `main` via PR #26.
+- **Built (2026-12-17):** default role — `15_default_contributor.sql` (**not yet run against the real
+  Supabase project; no app change needed, so no ordering constraint**). Any `@sil.org` profile with no
+  `contract_roles` row is now a **contributor** (`contract_role_of()` falls back to it), so everyone who can
+  sign in can create contracts; the `@sil.org` condition keeps non-SIL license-manager profiles out. An explicit
+  row still wins; deleting one now means "back to default", not "no access" (Users page option relabeled).
+  **Contributors (default or explicit) now see only contracts they own, back up or are named on**
+  (`contract_can_view_as`): reading other people's Standard contracts is now the Viewer role (+ auditor/admin).
+  That is a behavior change for existing explicit contributors, who used to see all Standard contracts.
+  `20_security_test.sql` updated (new non-sil.org persona; both new rules were broken on purpose once to
+  confirm the tests fail). Run via `run.sh` with a stand-in kernel; full suite passes. Admin Users page text,
+  `SETUP.md`, R-A5 in `docs/REQUIREMENTS.md` updated.
 - **Open decision:** whether the sheet's "Other Systems" tab (many rows with no contract) is imported, and as
   what — on hold (2026-10-08), revisit later.
 - **Planned, not built:** import of the existing tracking sheet (it is confidential — don't commit it);
