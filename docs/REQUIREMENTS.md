@@ -147,7 +147,7 @@ Yes/No flags: confidentiality, auto-renewal, assignment consent, indemnification
 - **R-A2** Deprovisioning a person in Google Workspace blocks their sign-in automatically; Admins also deactivate their profile and reassign any contracts they own.
 - **R-A3** Session timeout and MFA enforced by the IDP policy.
 - **R-A4** File downloads use short-lived signed URLs issued by an Edge Function after an access check, never public links. The function's AWS credentials allow upload and read only, with no delete.
-- **R-A5** Least privilege: a new user has no access to contracts until an Admin assigns a role.
+- **R-A5** Least privilege: a new user (sign-in is SSO-only) is a Contributor by default: they can create contracts and see only the ones they own, back up or are named on. Seeing other people's contracts (Viewer/Auditor) or administering needs an Admin to assign a role.
 
 ---
 

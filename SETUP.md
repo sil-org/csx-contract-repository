@@ -28,14 +28,15 @@ is SSO-only), so most of the usual "new app" setup is already done. Do these in 
 3. **Set `VITE_SSO_PROVIDER_ID`** (in `.env` locally, and in Amplify's environment variables for the
    deployed site) to the same SAML provider UUID already registered on this shared project — no new
    IdP registration needed here. There's nothing else to configure for sign-in itself.
-4. **Make yourself the first contract admin.** Sign in to the app once (you'll land on "Access needed"), then:
+4. **Make yourself the first contract admin.** Sign in to the app once (with migration 15 you'll land as a regular Contributor), then:
    ```sql
    insert into contract_roles (profile_id, role)
    select id, 'admin' from profiles where primary_email = 'your-email@sil.org';
    ```
    Everyone else is assigned a role from **Admin → Users & roles**: search for the person under *Add a person*
-   (they appear once they have signed in to any SIL app or been imported into the license manager) and pick a role. License-manager admins get
-   **no** contract access automatically.
+   (they appear once they have signed in to any SIL app or been imported into the license manager) and pick a role. Without a role, every
+   signed-in user is a **Contributor** (migration 15): they can create contracts and see only the ones they own, back up or are named on.
+   License-manager admins get no *extra* contract access automatically.
 
 ## 2. S3 bucket for the documents
 
@@ -98,8 +99,8 @@ curl -s -X POST https://<project-ref>.supabase.co/functions/v1/contract-reminder
 
 ## 8. First-run checklist
 
-- [ ] Sign in → "Access needed" → run the admin SQL above → reload → you see Coming due.
-- [ ] Admin → Users & roles lists license-manager users; give a colleague *Viewer* and confirm they can't see Admin.
+- [ ] Sign in → run the admin SQL above → reload → you see Coming due.
+- [ ] Admin → Users & roles lists license-manager users; give a colleague *Viewer* and confirm they can't see Admin; a colleague with no role sees only contracts they own.
 - [ ] New contract (draft) → upload a PDF as **Original (executed)** → the upload succeeds
       *(this is the first real S3 round-trip: if it fails with a CORS or checksum message, check steps 2–3)*.
 - [ ] Download it back; open **Admin → Audit log** and see the download recorded.
