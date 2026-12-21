@@ -309,6 +309,7 @@ export default function ContractPage({ edit = false }) {
     { id: 'ownership', label: 'Ownership & visibility' },
     { id: 'financial', label: 'Financial details', show: hasFinancialLater },
     { id: 'system', label: 'System & subscription', show: showSystem },
+    { id: 'vendor-links', label: 'Vendor websites', show: showSystem },
     { id: 'terms', label: 'Renewal & termination' },
     { id: 'type-details', label: typeLabel || 'Type details', show: hasTypeDetails },
     { id: 'related', label: 'Related & provisions' },
@@ -516,6 +517,15 @@ export default function ContractPage({ edit = false }) {
         </Section>
       )}
 
+      {showSystem && (
+        <Section id="vendor-links" title="Vendor websites" icon={Link2}>
+          <div className="grid md:grid-cols-2 gap-4">
+            <WebLinkField {...{ editing, d, setDetail }} vendor={form.counterparty} k="legal_website" label="Legal website" hint="Optional. The vendor’s terms of service / legal page." />
+            <WebLinkField {...{ editing, d, setDetail }} vendor={form.counterparty} k="data_protection_website" label="Data protection website" hint="Optional. The vendor’s privacy / data protection page." />
+          </div>
+        </Section>
+      )}
+
       <Section id="terms" title="Renewal & termination" icon={CalendarDays}>
         <div className="grid md:grid-cols-3 gap-4">
           {fld('last_renewal_date', 'Last renewal date', { type: 'date', view: v => v && fmtDate(v) })}
@@ -653,6 +663,41 @@ function DetailField({ editing, d, setDetail, k, label, hint, area, type = 'text
       {area
         ? <textarea className={inputCls} rows={2} value={v} onChange={e => setDetail(k, e.target.value)} />
         : <input className={inputCls} type={type} value={v} onChange={e => setDetail(k, e.target.value)} />}
+    </Field>
+  )
+}
+
+// Optional URL kept in the `details` jsonb, with a "Search Google" link beside it that looks up
+// the vendor name plus this field's label (e.g. "Zoom Legal website").
+function WebLinkField({ editing, d, setDetail, k, label, hint, vendor }) {
+  const v = (d[k] || '').trim()
+  const href = /^https?:\/\//i.test(v) ? v : v ? `https://${v}` : ''
+  const q = [vendor, label].filter(s => s && s.trim()).join(' ')
+  const search = (
+    <a href={`https://www.google.com/search?q=${encodeURIComponent(q)}`} target="_blank" rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 text-xs text-brand hover:underline whitespace-nowrap">
+      <ExternalLink size={12} /> Search Google
+    </a>
+  )
+  if (!editing) {
+    return (
+      <div className="min-w-0">
+        <dt className="block text-xs font-semibold text-gray-600 mb-1">{label}</dt>
+        <dd className="text-sm py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {href
+            ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline break-all">{v}</a>
+            : <span className="text-gray-300">—</span>}
+          {search}
+        </dd>
+      </div>
+    )
+  }
+  return (
+    <Field label={label} hint={hint}>
+      <div className="flex items-center gap-3">
+        <input className={inputCls} type="url" placeholder="https://" value={d[k] || ''} onChange={e => setDetail(k, e.target.value)} />
+        {search}
+      </div>
     </Field>
   )
 }

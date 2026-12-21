@@ -502,6 +502,11 @@ keep the positive-control checks, and for a new rule, break it on purpose once t
   `20_security_test.sql` updated (new non-sil.org persona; both new rules were broken on purpose once to
   confirm the tests fail). Run via `run.sh` with a stand-in kernel; full suite passes. Admin Users page text,
   `SETUP.md`, R-A5 in `docs/REQUIREMENTS.md` updated.
+- **Built (2026-12-21):** "Vendor websites" section on the contract page (vendor/other kinds, between
+  System & subscription and Renewal & termination): optional **Legal website** and **Data protection
+  website** URLs, stored in `details` jsonb (`legal_website`, `data_protection_website`; no migration). Each
+  has a "Search Google" link beside it (view and edit) that searches *vendor name + field label*.
+  `WebLinkField` in `ContractPage.jsx`. `npm run build` passes; UI test suites not re-run.
 - **Open decision:** whether the sheet's "Other Systems" tab (many rows with no contract) is imported, and as
   what — on hold (2026-10-08), revisit later.
 - **Planned, not built:** import of the existing tracking sheet (it is confidential — don't commit it);
